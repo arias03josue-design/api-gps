@@ -141,6 +141,16 @@ en `Serilog:MinimumLevel` o mediante la variable `Serilog__MinimumLevel__Default
 Los eventos incluyen `ApplicationName` con el valor `api-gps`, que también identifica el
 origen de los lotes en Logdy. Para cambiar el nombre, usá `Logging__ApplicationName`.
 
+### Chequeo periódico de salud
+
+Al arrancar, WebApi ejecuta el chequeo de SQLite y lo repite cada 10 segundos, aunque nadie
+consulte `/health`. Cambiá `HealthChecks:IntervalSeconds` en `src/WebApi/appsettings.json`
+para ejecución local o en `deploy/appsettings.docker.json` para la imagen Docker. También se
+puede definir `HealthChecks__IntervalSeconds` en el entorno de la API.
+
+Serilog registra cada resultado con `HealthStatus`, `HealthDurationMs` y el detalle de los
+chequeos en `HealthChecks`. Estos eventos también se envían a Logdy cuando está configurado.
+
 ### Envío directo a un servidor Logdy
 
 Configurá en el servidor Logdy una clave de ingesta con `LOGDY_API_KEY` o `--api-key`.

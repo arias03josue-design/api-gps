@@ -13,10 +13,10 @@ services:
       - "127.0.0.1:${GPS_API_PORT:-5002}:8080"
     environment:
       ASPNETCORE_ENVIRONMENT: Production
-      ApiKey__Value: ${GPS_API_KEY:?Defina GPS_API_KEY en el archivo .env (ver .env.example)}
-      Swagger__Enabled: ${GPS_SWAGGER_ENABLED:-true}
-      Logdy__Endpoint: "${GPS_LOGDY_ENDPOINT:-http://logdy:8080/api/log}"
-      Logdy__ApiKey: "${GPS_LOGDY_API_KEY:?Defina GPS_LOGDY_API_KEY en el archivo .env}"
+      ApiKey__Value: "Q2FtYmlhclBvclVuYUFwaUtleUxhcmdhWUFsZWF0b3JpYQ=="
+      Swagger__Enabled: "true"
+      Logdy__Endpoint: "http://logdy:8080/api/log"
+      Logdy__ApiKey: "Q2FtYmlhclBvclVuYUFwaUtleUxhcmdhWUFsZWF0b3JpYQ=="
       Logdy__AllowInsecureHttp: "true"
       ConnectionStrings__Database: "Data Source=/app/data/gps.db"
     volumes:
