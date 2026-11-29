@@ -11,10 +11,19 @@
       "hidden": false
     },
     {
+      "id": "application",
+      "name": "Aplicación",
+      "handlerTsCode": "(line: Message): CellHandler => ({ text: line.json_content?.ApplicationName ?? line.json_content?.Application ?? '-' })",
+      "idx": 1,
+      "width": 130,
+      "faceted": true,
+      "hidden": false
+    },
+    {
       "id": "level",
       "name": "Nivel",
       "handlerTsCode": "(line: Message): CellHandler => ({ text: line.is_json ? line.json_content?.['@l'] ?? 'Information' : '-' })",
-      "idx": 1,
+      "idx": 2,
       "width": 110,
       "faceted": true,
       "hidden": false
@@ -23,7 +32,7 @@
       "id": "status",
       "name": "HTTP",
       "handlerTsCode": "(line: Message): CellHandler => ({ text: String(line.json_content?.StatusCode ?? '-') })",
-      "idx": 2,
+      "idx": 3,
       "width": 70,
       "faceted": true,
       "hidden": false
@@ -32,7 +41,7 @@
       "id": "message",
       "name": "Mensaje",
       "handlerTsCode": "(line: Message): CellHandler => ({ text: line.json_content?.['@m'] ?? line.content })",
-      "idx": 3,
+      "idx": 4,
       "width": 700,
       "faceted": false,
       "hidden": false
@@ -41,7 +50,7 @@
       "id": "details",
       "name": "Detalles",
       "handlerTsCode": "(line: Message): CellHandler => ({ text: line.content, isJson: line.is_json })",
-      "idx": 4,
+      "idx": 5,
       "width": 700,
       "faceted": false,
       "hidden": true

@@ -138,6 +138,8 @@ y trasladá esa carpeta a `src/WebApi/data/` antes de iniciar el proyecto nuevo.
 WebApi escribe un evento JSON por línea en la salida estándar. Cada solicitud HTTP genera un
 evento con método, ruta, código de respuesta y duración en milisegundos. El nivel se configura
 en `Serilog:MinimumLevel` o mediante la variable `Serilog__MinimumLevel__Default`.
+Los eventos incluyen `ApplicationName` con el valor `api-gps`, que también identifica el
+origen de los lotes en Logdy. Para cambiar el nombre, usá `Logging__ApplicationName`.
 
 ### Envío directo a un servidor Logdy
 
@@ -174,8 +176,8 @@ dotnet build ApiGps.slnx
 dotnet run --no-build --project src/WebApi | logdy --config=logdy.config.json --ui-ip=127.0.0.1 --port=8081
 ```
 
-Abrí Logdy en http://127.0.0.1:8081. La configuración muestra fecha, nivel, estado HTTP y mensaje.
-Al abrir una fila se puede ver el evento JSON completo.
+Abrí Logdy en http://127.0.0.1:8081. En el filtro **Aplicación**, seleccioná `api-gps`
+para ver los eventos de esta API. Al abrir una fila se puede ver el evento JSON completo.
 
 ## Despliegue en el VPS
 

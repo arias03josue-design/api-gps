@@ -11,11 +11,13 @@ internal sealed class LogdySink : IBatchedLogEventSink, IDisposable
 {
     private readonly Uri _endpoint;
     private readonly HttpClient _client;
+    private readonly string _applicationName;
     private readonly RenderedCompactJsonFormatter _formatter = new();
 
-    public LogdySink(Uri endpoint, string apiKey)
+    public LogdySink(Uri endpoint, string apiKey, string applicationName)
     {
         _endpoint = endpoint;
+        _applicationName = applicationName;
         var authorization = new AuthenticationHeaderValue("Bearer", apiKey);
         _client = new HttpClient(new SocketsHttpHandler
         {
@@ -35,7 +37,7 @@ internal sealed class LogdySink : IBatchedLogEventSink, IDisposable
         using (var formattedLog = new StringWriter())
         {
             json.WriteStartObject();
-            json.WriteString("source", "WebApi");
+            json.WriteString("source", _applicationName);
             json.WriteStartArray("logs");
 
             foreach (var logEvent in batch)

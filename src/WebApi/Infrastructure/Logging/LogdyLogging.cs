@@ -6,7 +6,10 @@ namespace WebApi.Infrastructure.Logging;
 
 internal static class LogdyLogging
 {
-    public static LoggerConfiguration WriteToLogdy(this LoggerConfiguration logger, IConfiguration configuration)
+    public static LoggerConfiguration WriteToLogdy(
+        this LoggerConfiguration logger,
+        IConfiguration configuration,
+        string applicationName)
     {
         var endpointValue = configuration["Logdy:Endpoint"]?.Trim();
         if (string.IsNullOrEmpty(endpointValue))
@@ -30,7 +33,7 @@ internal static class LogdyLogging
         }
 
         SelfLog.Enable(TextWriter.Synchronized(Console.Error));
-        return logger.WriteTo.Sink(new LogdySink(endpoint, apiKey), new BatchingOptions
+        return logger.WriteTo.Sink(new LogdySink(endpoint, apiKey, applicationName), new BatchingOptions
         {
             BatchSizeLimit = 50,
             BufferingTimeLimit = TimeSpan.FromSeconds(2),

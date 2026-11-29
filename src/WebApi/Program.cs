@@ -6,11 +6,14 @@ using WebApi.Infrastructure.Logging;
 using WebApi.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
+var configuredApplicationName = builder.Configuration["Logging:ApplicationName"]?.Trim();
+var applicationName = string.IsNullOrEmpty(configuredApplicationName) ? "api-gps" : configuredApplicationName;
 
 builder.Services.AddSerilog((services, logger) => logger
+    .Enrich.WithProperty("ApplicationName", applicationName)
     .ReadFrom.Configuration(builder.Configuration)
     .ReadFrom.Services(services)
-    .WriteToLogdy(builder.Configuration));
+    .WriteToLogdy(builder.Configuration, applicationName));
 
 builder.Services
     .AddApplication()
