@@ -14,6 +14,7 @@ COPY src/WebApi/WebApi.csproj src/WebApi/
 RUN dotnet restore src/WebApi/WebApi.csproj
 
 COPY src/WebApi/ src/WebApi/
+COPY deploy/appsettings.docker.json src/WebApi/appsettings.json
 RUN dotnet publish src/WebApi/WebApi.csproj \
         --configuration "$BUILD_CONFIGURATION" \
         --no-restore \

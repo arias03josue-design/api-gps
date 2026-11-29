@@ -9,6 +9,7 @@
 **/*.db-shm
 **/*.db-wal
 src/WebApi/data/
+src/WebApi/appsettings*.json
 .git/
 .gitignore
 .env

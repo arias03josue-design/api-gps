@@ -1,5 +1,5 @@
 # Despliegue de la API GPS con Docker Compose:
-#   1. Copie .env.example como .env y defina GPS_API_KEY.
+#   1. Copie .env.example como .env y configure las claves de la API y Logdy.
 #   2. docker compose up -d --build
 services:
   api-gps:
@@ -10,17 +10,22 @@ services:
     container_name: api-gps
     restart: unless-stopped
     ports:
-      - "${GPS_API_PORT:-8080}:8080"
+      - "127.0.0.1:${GPS_API_PORT:-5002}:8080"
     environment:
       ASPNETCORE_ENVIRONMENT: Production
       ApiKey__Value: ${GPS_API_KEY:?Defina GPS_API_KEY en el archivo .env (ver .env.example)}
       Swagger__Enabled: ${GPS_SWAGGER_ENABLED:-true}
+      Logdy__Endpoint: "${GPS_LOGDY_ENDPOINT:-http://logdy:8080/api/log}"
+      Logdy__ApiKey: "${GPS_LOGDY_API_KEY:?Defina GPS_LOGDY_API_KEY en el archivo .env}"
+      Logdy__AllowInsecureHttp: "true"
       ConnectionStrings__Database: "Data Source=/app/data/gps.db"
     volumes:
       # Volumen con nombre: los datos persisten aunque el contenedor se detenga, se elimine o se
       # recree con una nueva versión de la imagen. Solo se borran de forma explícita con
       # "docker volume rm api-gps-data" o "docker compose down -v".
       - gps-data:/app/data
+    networks:
+      - apps_net
     logging:
       driver: json-file
       options:
@@ -30,3 +35,7 @@ services:
 volumes:
   gps-data:
     name: api-gps-data
+
+networks:
+  apps_net:
+    external: true

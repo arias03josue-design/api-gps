@@ -2,13 +2,15 @@ using Serilog;
 using WebApi.Application;
 using WebApi.Endpoints;
 using WebApi.Infrastructure;
+using WebApi.Infrastructure.Logging;
 using WebApi.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddSerilog((services, logger) => logger
     .ReadFrom.Configuration(builder.Configuration)
-    .ReadFrom.Services(services));
+    .ReadFrom.Services(services)
+    .WriteToLogdy(builder.Configuration));
 
 builder.Services
     .AddApplication()

@@ -139,6 +139,25 @@ WebApi escribe un evento JSON por línea en la salida estándar. Cada solicitud 
 evento con método, ruta, código de respuesta y duración en milisegundos. El nivel se configura
 en `Serilog:MinimumLevel` o mediante la variable `Serilog__MinimumLevel__Default`.
 
+### Envío directo a un servidor Logdy
+
+Configurá en el servidor Logdy una clave de ingesta con `LOGDY_API_KEY` o `--api-key`.
+WebApi usa esa clave como token Bearer para enviar lotes JSON a `POST /api/log`.
+
+Para probar desde PowerShell, ejecutá en la misma sesión en la que vas a iniciar la API:
+
+```powershell
+$env:Logdy__Endpoint = "https://logdy-desa.duckdns.org/api/log"
+$env:Logdy__ApiKey = Read-Host "Clave de ingesta de Logdy" -MaskInput
+dotnet run --project src/WebApi
+```
+
+El destino debe incluir el path completo de ingesta. Al iniciar WebApi directamente, un endpoint
+vacío desactiva el envío remoto. El envío usa una cola en memoria con reintentos acotados
+y Serilog sigue escribiendo en consola.
+
+### Visor Logdy local
+
 Con [Logdy](https://logdy.dev/docs/quick-start) disponible en el `PATH`, ejecutá desde la raíz
 del repositorio el comando que corresponda.
 
@@ -158,7 +177,7 @@ dotnet run --no-build --project src/WebApi | logdy --config=logdy.config.json --
 Abrí Logdy en http://127.0.0.1:8081. La configuración muestra fecha, nivel, estado HTTP y mensaje.
 Al abrir una fila se puede ver el evento JSON completo.
 
-## Docker
+## Despliegue en el VPS
 
 Requisitos: Docker con Compose. En Windows, Docker Desktop necesita WSL 2.
 
@@ -166,13 +185,34 @@ Requisitos: Docker con Compose. En Windows, Docker Desktop necesita WSL 2.
 cp .env.example .env
 ```
 
-Edite `.env`, defina `GPS_API_KEY` y luego:
+En `.env`, definí `GPS_API_KEY` para los clientes de la API y `GPS_LOGDY_API_KEY` con la
+clave de ingesta que ya usa Logdy. Compose usa `http://logdy:8080/api/log` por defecto.
+Si Logdy escucha en otro puerto interno o usa un prefijo de ruta, ajustá `GPS_LOGDY_ENDPOINT`.
+
+`apps_net` debe existir en el VPS. Si todavía no existe, creala con `docker network create apps_net`.
+Agregá esa red externa al Compose de Logdy y conectá su servicio con el nombre o alias DNS `logdy`.
+Si Logdy ya tiene otras redes, conservá esas conexiones al agregar `apps_net`.
+
+Desde este repositorio en el VPS:
 
 ```bash
 docker compose up -d --build
+curl -fsS http://127.0.0.1:5002/health
 ```
 
-La API queda en http://localhost:8080. Para cambiar el puerto, use `GPS_API_PORT` en `.env`.
+Compose publica el puerto 8080 del contenedor en el puerto 5002 de loopback del VPS.
+Nginx sirve `api-gps-desa-duckdns.org` y apunta a `http://127.0.0.1:5002`.
+Si cambiás `GPS_API_PORT`, actualizá también el upstream de Nginx.
+
+Con el DNS del dominio apuntando al VPS y el certificado TLS emitido, instalá
+`deploy/nginx/api-gps.conf` en `/etc/nginx/sites-enabled/api-gps.conf` o en la ruta que
+incluya tu instalación de Nginx. Si el certificado está en otra ruta, ajustá el archivo antes
+de activarlo. Luego validá y recargá Nginx.
+
+```bash
+sudo nginx -t && sudo systemctl reload nginx
+curl -fsS https://api-gps-desa-duckdns.org/health
+```
 
 ### Persistencia de datos
 
@@ -203,8 +243,8 @@ docker compose start
 Notas de despliegue:
 
 - Ejecute **una sola instancia**. SQLite no admite varias réplicas escribiendo sobre el mismo archivo.
-- La API escucha HTTP en el puerto 8080. Como la ApiKey viaja en un header, publíquela detrás de
-  un proxy inverso con HTTPS (Nginx, Traefik, etc.).
+- Nginx termina HTTPS para los clientes. El tráfico HTTP de ingesta pasa por la red de Docker compartida con Logdy.
+- La imagen usa `deploy/appsettings.docker.json`. Las claves se inyectan al arrancar desde `.env`.
 - El contenedor se ejecuta con el usuario sin privilegios `app` (UID 1654). Si en lugar del volumen
   con nombre monta una carpeta del host, esa carpeta debe tener permisos de escritura para ese UID.
 
@@ -223,13 +263,13 @@ dotnet ef migrations add NombreDeLaMigracion --project src/WebApi --output-dir I
 ## Ejemplos con curl
 
 ```bash
-curl -X PUT http://localhost:8080/coordinate -H "ApiKey: <su-clave>" -H "Content-Type: application/json" -d '{"client":"device-01","routeId":"ruta-001","coordinate":"9.9281,-84.0907","createdAt":"2026-11-18T15:30:00Z"}'
+curl -X PUT http://127.0.0.1:5002/coordinate -H "ApiKey: <su-clave>" -H "Content-Type: application/json" -d '{"client":"device-01","routeId":"ruta-001","coordinate":"9.9281,-84.0907","createdAt":"2026-11-18T15:30:00Z"}'
 ```
 
 ```bash
-curl "http://localhost:8080/coordinate?client=device-01&routeId=ruta-001" -H "ApiKey: <su-clave>"
+curl "http://127.0.0.1:5002/coordinate?client=device-01&routeId=ruta-001" -H "ApiKey: <su-clave>"
 ```
 
 ```bash
-curl -X PUT http://localhost:8080/route -H "ApiKey: <su-clave>" -H "Content-Type: application/json" -d '{"routeId":"ruta-001","client":"device-01","status":"Completado"}'
+curl -X PUT http://127.0.0.1:5002/route -H "ApiKey: <su-clave>" -H "Content-Type: application/json" -d '{"routeId":"ruta-001","client":"device-01","status":"Completado"}'
 ```
