@@ -1,7 +1,7 @@
 # API GPS
 
 API minimal en **.NET 10** para registrar y consultar las posiciones GPS que reportan los clientes durante sus rutas.
-Usa Clean Architecture, CQRS, Riok.Mapperly, NSwag y SQLite, y se despliega con Docker con
+Usa Clean Architecture, CQRS con LiteBus, Riok.Mapperly, NSwag y SQLite, y se despliega con Docker con
 almacenamiento persistente.
 
 ## Endpoints
@@ -73,39 +73,43 @@ almacenamiento persistente.
 ## Arquitectura
 
 ```
-src/
-├── Domain          Entidades, objetos de valor y reglas de negocio. Sin dependencias.
-├── Application     Casos de uso (CQRS), validaciones, mapeos (Mapperly) e interfaces de persistencia.
-├── Infrastructure  EF Core + SQLite: DbContext, repositorios y migraciones.
-└── Api             Minimal API, autenticación por ApiKey, NSwag y manejo de errores.
+src/WebApi/
+├── Application     Comandos, consultas, validadores e interfaces de persistencia.
+├── Domain          Entidades, objetos de valor y reglas de negocio.
+├── Endpoints       Rutas HTTP, contratos, autenticación por ApiKey, NSwag y manejo de errores.
+├── Infrastructure  EF Core, SQLite, repositorios y migraciones.
+├── Program.cs      Registro de servicios y configuración de la aplicación.
+└── WebApi.csproj   Proyecto ASP.NET Core Minimal API.
 ```
 
-Las dependencias apuntan hacia el dominio: `Api → Application → Domain` e `Infrastructure → Application`.
-`Api` referencia a `Infrastructure` solo para registrar sus servicios (raíz de composición).
+Las capas son carpetas y espacios de nombres del proyecto `WebApi`. `Endpoints` invoca los casos de uso
+de `Application`, que aplica las reglas de `Domain`. `Infrastructure` implementa las interfaces de
+persistencia de `Application`. `Program.cs` compone las capas.
 
 ### CQRS
 
-| Lado     | Flujo                                                                                                                                                                   |
-|----------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Comando  | `UpsertCoordinateCommand` → `ValidationCommandHandlerDecorator` → `UpsertCoordinateCommandHandler` → `ClientCoordinate.Create` (dominio) → `ICoordinateRepository` (upsert) |
-| Comando  | `UpsertRouteCommand` → `ValidationCommandHandlerDecorator` → `UpsertRouteCommandHandler` → `ClientRoute.Create` (dominio) → `IRouteRepository` (upsert) |
-| Consulta | `GetCoordinatesQuery` → `ValidationQueryHandlerDecorator` → `GetCoordinatesQueryHandler` → `ICoordinateReadRepository` (filtro por cliente y ruta, proyección `AsNoTracking` directa al DTO) |
+| Operación | Flujo |
+|-----------|-------|
+| Guardar coordenada | `ICommandMediator` → `UpsertCoordinateCommandValidator` → `UpsertCoordinateCommandHandler` → `ICoordinateRepository` |
+| Actualizar estado de ruta | `ICommandMediator` → `UpsertRouteCommandValidator` → `UpsertRouteCommandHandler` → `IRouteRepository` |
+| Consultar coordenadas | `IQueryMediator` → `GetCoordinatesQueryValidator` → `GetCoordinatesQueryHandler` → `ICoordinateReadRepository` |
 
-La implementación de CQRS es propia y ligera (`ICommand`, `IQuery<T>` y sus handlers). No usa
-MediatR, que desde la versión 13 requiere licencia comercial. Cada endpoint recibe su handler por
-inyección de dependencias, y todo comando o consulta pasa por un decorador de validación antes de ejecutarse.
+`Application/DependencyInjection.cs` registra los módulos de comandos y consultas de LiteBus y
+descubre sus manejadores y validadores en el ensamblado de `WebApi`. LiteBus valida cada mensaje
+antes de ejecutar su manejador. La capa HTTP convierte los errores de validación en
+`400 Bad Request` con `ProblemDetails` y los errores agrupados por campo.
 
 ### Mapperly y validaciones
 
-- `Api/Mapping/ContractMapper`: request → comando y DTO → response.
+- `Endpoints/Mapping/ContractMapper`: request → comando y DTO → response.
 - `Application/Coordinates/CoordinateMapper`: entidad → DTO, incluida la proyección `IQueryable`
   que EF Core traduce a SQL.
 - **Validación de mapeos en compilación**: los mappers usan `RequiredMappingStrategy.Both` y
   `.editorconfig` eleva los diagnósticos `RMG012` y `RMG020` a error. Si una propiedad de un contrato
   queda sin mapear, el proyecto no compila.
 - **Validación de datos**: Mapperly genera código de mapeo, no valida datos en tiempo de ejecución.
-  Los datos de entrada se validan en `UpsertCoordinateCommandValidator` y `GetCoordinatesQueryValidator`,
-  que reportan todos los errores a la vez, y en las invariantes del dominio (`ClientCoordinate`, `GeoCoordinate`).
+  Los validadores de LiteBus reportan todos los errores de entrada a la vez. Las entidades y los
+  objetos de valor aplican las invariantes del dominio al crearse.
 
 ## Configuración
 
@@ -121,11 +125,38 @@ inyección de dependencias, y todo comando o consulta pasa por un decorador de v
 Requisitos: SDK de .NET 10.
 
 ```bash
-dotnet run --project src/Api
+dotnet run --project src/WebApi
 ```
 
 Swagger UI queda en http://localhost:5242/swagger. En desarrollo la ApiKey está en
-`src/Api/appsettings.Development.json`. La base de datos se crea en `src/Api/data/`.
+`src/WebApi/appsettings.Development.json`. La base de datos se crea en `src/WebApi/data/`.
+Si actualizás una copia local que todavía tiene la base en `src/Api/data/`, detené la API
+y trasladá esa carpeta a `src/WebApi/data/` antes de iniciar el proyecto nuevo.
+
+## Logs con Serilog y Logdy
+
+WebApi escribe un evento JSON por línea en la salida estándar. Cada solicitud HTTP genera un
+evento con método, ruta, código de respuesta y duración en milisegundos. El nivel se configura
+en `Serilog:MinimumLevel` o mediante la variable `Serilog__MinimumLevel__Default`.
+
+Con [Logdy](https://logdy.dev/docs/quick-start) disponible en el `PATH`, ejecutá desde la raíz
+del repositorio el comando que corresponda.
+
+Para la API en Docker Compose:
+
+```sh
+docker compose logs --follow --tail=100 --no-log-prefix --no-color api-gps | logdy --config=logdy.config.json --ui-ip=127.0.0.1 --port=8081
+```
+
+Para ejecutar la API localmente y ver sus logs:
+
+```sh
+dotnet build ApiGps.slnx
+dotnet run --no-build --project src/WebApi | logdy --config=logdy.config.json --ui-ip=127.0.0.1 --port=8081
+```
+
+Abrí Logdy en http://127.0.0.1:8081. La configuración muestra fecha, nivel, estado HTTP y mensaje.
+Al abrir una fila se puede ver el evento JSON completo.
 
 ## Docker
 
@@ -186,7 +217,7 @@ dotnet tool restore
 ```
 
 ```bash
-dotnet ef migrations add NombreDeLaMigracion --project src/Infrastructure --startup-project src/Api --output-dir Persistence/Migrations
+dotnet ef migrations add NombreDeLaMigracion --project src/WebApi --output-dir Infrastructure/Persistence/Migrations
 ```
 
 ## Ejemplos con curl

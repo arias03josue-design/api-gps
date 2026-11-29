@@ -8,7 +8,7 @@
 **/*.db
 **/*.db-shm
 **/*.db-wal
-src/Api/data/
+src/WebApi/data/
 .git/
 .gitignore
 .env

@@ -1,8 +1,5 @@
 <Solution>
   <Folder Name="/src/">
-    <Project Path="src/Api/ApiGps.Api.csproj" />
-    <Project Path="src/Application/ApiGps.Application.csproj" />
-    <Project Path="src/Domain/ApiGps.Domain.csproj" />
-    <Project Path="src/Infrastructure/ApiGps.Infrastructure.csproj" />
+    <Project Path="src/WebApi/WebApi.csproj" />
   </Folder>
 </Solution>

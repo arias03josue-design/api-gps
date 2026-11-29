@@ -10,14 +10,11 @@ WORKDIR /src
 # Primero solo los archivos de proyecto: la restauración de paquetes queda en caché
 # y solo se repite cuando cambian las dependencias.
 COPY .editorconfig Directory.Build.props Directory.Packages.props ./
-COPY src/Domain/ApiGps.Domain.csproj src/Domain/
-COPY src/Application/ApiGps.Application.csproj src/Application/
-COPY src/Infrastructure/ApiGps.Infrastructure.csproj src/Infrastructure/
-COPY src/Api/ApiGps.Api.csproj src/Api/
-RUN dotnet restore src/Api/ApiGps.Api.csproj
+COPY src/WebApi/WebApi.csproj src/WebApi/
+RUN dotnet restore src/WebApi/WebApi.csproj
 
-COPY src/ src/
-RUN dotnet publish src/Api/ApiGps.Api.csproj \
+COPY src/WebApi/ src/WebApi/
+RUN dotnet publish src/WebApi/WebApi.csproj \
         --configuration "$BUILD_CONFIGURATION" \
         --no-restore \
         --output /app/publish \
@@ -42,4 +39,4 @@ COPY --from=build /app/publish .
 # Se ejecuta con el usuario sin privilegios incluido en la imagen oficial de .NET.
 USER $APP_UID
 EXPOSE 8080
-ENTRYPOINT ["dotnet", "ApiGps.Api.dll"]
+ENTRYPOINT ["dotnet", "WebApi.dll"]

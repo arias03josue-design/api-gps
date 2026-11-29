@@ -1,0 +1,55 @@
+{
+  "name": "main",
+  "columns": [
+    {
+      "id": "timestamp",
+      "name": "Fecha UTC",
+      "handlerTsCode": "(line: Message): CellHandler => ({ text: line.json_content?.['@t'] ?? '-' })",
+      "idx": 0,
+      "width": 245,
+      "faceted": false,
+      "hidden": false
+    },
+    {
+      "id": "level",
+      "name": "Nivel",
+      "handlerTsCode": "(line: Message): CellHandler => ({ text: line.is_json ? line.json_content?.['@l'] ?? 'Information' : '-' })",
+      "idx": 1,
+      "width": 110,
+      "faceted": true,
+      "hidden": false
+    },
+    {
+      "id": "status",
+      "name": "HTTP",
+      "handlerTsCode": "(line: Message): CellHandler => ({ text: String(line.json_content?.StatusCode ?? '-') })",
+      "idx": 2,
+      "width": 70,
+      "faceted": true,
+      "hidden": false
+    },
+    {
+      "id": "message",
+      "name": "Mensaje",
+      "handlerTsCode": "(line: Message): CellHandler => ({ text: line.json_content?.['@m'] ?? line.content })",
+      "idx": 3,
+      "width": 700,
+      "faceted": false,
+      "hidden": false
+    },
+    {
+      "id": "details",
+      "name": "Detalles",
+      "handlerTsCode": "(line: Message): CellHandler => ({ text: line.content, isJson: line.is_json })",
+      "idx": 4,
+      "width": 700,
+      "faceted": false,
+      "hidden": true
+    }
+  ],
+  "settings": {
+    "entriesOrder": "desc",
+    "maxMessages": 1000,
+    "middlewares": []
+  }
+}
