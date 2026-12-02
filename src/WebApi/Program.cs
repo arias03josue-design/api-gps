@@ -38,9 +38,12 @@ if (app.Configuration.GetValue("Swagger:Enabled", defaultValue: true))
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 
 app.MapHealthChecks("/health");
 app.MapCoordinateEndpoints();
 app.MapRouteEndpoints();
+app.MapUserEndpoints();
+app.MapAuthEndpoints();
 
 await app.RunAsync();

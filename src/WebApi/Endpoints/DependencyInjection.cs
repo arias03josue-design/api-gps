@@ -1,9 +1,12 @@
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.RateLimiting;
 using WebApi.Endpoints.ErrorHandling;
 using WebApi.Endpoints.OpenApi;
 using WebApi.Endpoints.Security;
 using NSwag;
-using NSwag.Generation.Processors.Security;
 
 namespace WebApi.Endpoints;
 
@@ -22,8 +25,25 @@ internal static class DependencyInjection
         services.ConfigureHttpJsonOptions(options =>
             options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false)));
 
-        services.AddApiKeyAuthentication(configuration);
+        var dataProtection = services.AddDataProtection().SetApplicationName("api-gps");
+        var keysPath = configuration["Authentication:DataProtectionKeysPath"];
+        if (!string.IsNullOrWhiteSpace(keysPath))
+        {
+            dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keysPath));
+        }
+
+        services.AddApiKeyAuthentication(configuration)
+            .AddBearerToken(AuthEndpoints.Scheme, options => options.BearerTokenExpiration = TimeSpan.FromHours(1));
         services.AddAuthorization();
+        services.AddRateLimiter(options =>
+        {
+            options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+            options.AddFixedWindowLimiter(AuthEndpoints.LoginRateLimit, limiter =>
+            {
+                limiter.PermitLimit = 60;
+                limiter.Window = TimeSpan.FromMinutes(1);
+            });
+        });
 
         services.AddEndpointsApiExplorer();
         services.AddNSwagDocument(configuration);
@@ -31,9 +51,10 @@ internal static class DependencyInjection
         return services;
     }
 
-    private static IServiceCollection AddApiKeyAuthentication(this IServiceCollection services, IConfiguration configuration)
+    private static AuthenticationBuilder AddApiKeyAuthentication(
+        this IServiceCollection services, IConfiguration configuration)
     {
-        services
+        var authentication = services
             .AddAuthentication(ApiKeyAuthenticationDefaults.AuthenticationScheme)
             .AddScheme<ApiKeyAuthenticationOptions, ApiKeyAuthenticationHandler>(
                 ApiKeyAuthenticationDefaults.AuthenticationScheme,
@@ -49,7 +70,7 @@ internal static class DependencyInjection
                 "Debe configurar la ApiKey en 'ApiKey:Value' (variable de entorno ApiKey__Value).")
             .ValidateOnStart();
 
-        return services;
+        return authentication;
     }
 
     private static IServiceCollection AddNSwagDocument(this IServiceCollection services, IConfiguration configuration)
@@ -75,10 +96,14 @@ internal static class DependencyInjection
                 Name = headerName,
                 Description = $"Clave de acceso enviada en el header '{headerName}'.",
             });
+            settings.AddSecurity(AuthEndpoints.Scheme, new OpenApiSecurityScheme
+            {
+                Type = OpenApiSecuritySchemeType.Http,
+                Scheme = "bearer",
+                Description = "Token obtenido mediante POST /auth/login.",
+            });
 
-            // Marca como protegidos (candado en Swagger UI) los endpoints que requieren autorización.
-            settings.OperationProcessors.Add(
-                new AspNetCoreOperationSecurityScopeProcessor(ApiKeyAuthenticationDefaults.AuthenticationScheme));
+            settings.OperationProcessors.Add(new AuthenticationOperationProcessor());
 
             settings.SchemaSettings.SchemaProcessors.Add(new RequireNonNullablePropertiesSchemaProcessor());
 

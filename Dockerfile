@@ -33,7 +33,8 @@ WORKDIR /app
 RUN mkdir -p /app/data && chown "$APP_UID:$APP_UID" /app/data
 
 ENV ASPNETCORE_HTTP_PORTS=8080 \
-    ConnectionStrings__Database="Data Source=/app/data/gps.db"
+    ConnectionStrings__Database="Data Source=/app/data/gps.db" \
+    Authentication__DataProtectionKeysPath=/app/data/keys
 
 COPY --from=build /app/publish .
 

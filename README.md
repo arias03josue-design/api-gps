@@ -11,6 +11,13 @@ almacenamiento persistente.
 | PUT    | `/coordinate`  | Header `ApiKey`  | Registra una posición del cliente en una ruta. Responde `200 OK` sin cuerpo. |
 | GET    | `/coordinate?client={client}&routeId={routeId}` | Header `ApiKey` | Lista las posiciones de una ruta, de la más antigua a la más reciente. `client` y `routeId` son obligatorios. |
 | PUT    | `/route`       | Header `ApiKey`  | Registra el estado (`Activo` o `Completado`) de la ruta de un cliente. Responde `200 OK` sin cuerpo. |
+| POST   | `/users`       | Header `ApiKey`  | Crea un usuario y devuelve su perfil con `201 Created`. |
+| GET    | `/users`       | Header `ApiKey`  | Lista los perfiles de usuario por nombre. |
+| GET    | `/users/{id}`  | Header `ApiKey`  | Obtiene el perfil de un usuario. |
+| PUT    | `/users/{id}`  | Header `ApiKey`  | Actualiza el nombre de usuario y, opcionalmente, la contraseña. Responde `204 No Content`. |
+| DELETE | `/users/{id}`  | Header `ApiKey`  | Elimina el usuario. Responde `204 No Content`. |
+| POST   | `/auth/login`  | Usuario y contraseña | Emite un token Bearer válido durante una hora. |
+| GET    | `/auth/me`     | Header `Authorization: Bearer <token>` | Devuelve el perfil del usuario autenticado. |
 | GET    | `/health`      | —                | Estado de la API y de la base de datos.                              |
 | GET    | `/swagger`     | —                | Swagger UI generado con NSwag (`/swagger/v1/swagger.json`).          |
 
@@ -44,6 +51,27 @@ almacenamiento persistente.
 }
 ```
 
+### Usuarios e inicio de sesión
+
+`POST /users` y `POST /auth/login` reciben el mismo cuerpo JSON.
+
+```json
+{
+  "username": "operador",
+  "password": "ejemplo-de-clave-larga"
+}
+```
+
+- El perfil contiene `id` (UUID) y `username`. La contraseña se almacena como hash mediante ASP.NET Core Identity.
+- El nombre de usuario admite de 3 a 64 caracteres entre letras de la A a la Z, números, puntos, guiones y guiones bajos.
+  La búsqueda y la unicidad ignoran las mayúsculas. Si el nombre está ocupado, el CRUD devuelve `409 Conflict`.
+- La contraseña admite de 12 a 128 caracteres y conserva los espacios. En `PUT /users/{id}`, enviá `username` y omití
+  `password` para conservar la contraseña actual. La actualización y la eliminación invalidan los tokens ya emitidos.
+- El login devuelve `tokenType`, `accessToken` y `expiresIn` (en segundos). Enviá `Authorization: Bearer <accessToken>`
+  al consultar `GET /auth/me`. Volvé a iniciar sesión cuando venza el token.
+- El login responde `401` ante credenciales inválidas y limita los intentos a 60 solicitudes por minuto por instancia.
+  Al alcanzar el límite, responde `429`.
+
 ### Reglas de negocio
 
 - **Historial por ruta**: cada PUT agrega la posición al historial de la ruta indicada en `routeId`.
@@ -76,7 +104,7 @@ almacenamiento persistente.
 src/WebApi/
 ├── Application     Comandos, consultas, validadores e interfaces de persistencia.
 ├── Domain          Entidades, objetos de valor y reglas de negocio.
-├── Endpoints       Rutas HTTP, contratos, autenticación por ApiKey, NSwag y manejo de errores.
+├── Endpoints       Rutas HTTP, contratos, autenticación por ApiKey y Bearer, NSwag y manejo de errores.
 ├── Infrastructure  EF Core, SQLite, repositorios y migraciones.
 ├── Program.cs      Registro de servicios y configuración de la aplicación.
 └── WebApi.csproj   Proyecto ASP.NET Core Minimal API.
@@ -118,6 +146,7 @@ antes de ejecutar su manejador. La capa HTTP convierte los errores de validació
 | `ApiKey:Value`               | `ApiKey__Value`               | *(obligatoria)*           | Clave que deben enviar los clientes. La API no arranca si no se define. |
 | `ApiKey:HeaderName`          | `ApiKey__HeaderName`          | `ApiKey`                  | Header en el que se envía la clave.           |
 | `ConnectionStrings:Database` | `ConnectionStrings__Database` | `Data Source=data/gps.db` | Archivo SQLite (en Docker: `/app/data/gps.db`). |
+| `Authentication:DataProtectionKeysPath` | `Authentication__DataProtectionKeysPath` | Ruta predeterminada de ASP.NET Core (en Docker, `/app/data/keys`) | Directorio de claves privadas para los tokens Bearer. Restringí el acceso al usuario de la API. |
 | `Swagger:Enabled`            | `Swagger__Enabled`            | `true`                    | Publica Swagger UI y el documento OpenAPI.    |
 
 ## Ejecución local

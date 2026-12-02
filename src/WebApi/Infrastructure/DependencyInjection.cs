@@ -29,6 +29,7 @@ public static class DependencyInjection
         services.AddScoped<ICoordinateRepository, CoordinateRepository>();
         services.AddScoped<ICoordinateReadRepository, CoordinateReadRepository>();
         services.AddScoped<IRouteRepository, RouteRepository>();
+        services.AddScoped<IUserRepository, UserRepository>();
 
         services.AddHealthChecks()
             .AddDbContextCheck<GpsDbContext>("database");
