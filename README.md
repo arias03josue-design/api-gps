@@ -16,6 +16,7 @@ almacenamiento persistente.
 | GET    | `/users/{id}`  | Header `ApiKey`  | Obtiene el perfil de un usuario. |
 | PUT    | `/users/{id}`  | Header `ApiKey`  | Actualiza el nombre de usuario y, opcionalmente, la contraseña. Responde `204 No Content`. |
 | DELETE | `/users/{id}`  | Header `ApiKey`  | Elimina el usuario. Responde `204 No Content`. |
+| POST   | `/users/{id}/roles` | Header `ApiKey` | Agrega roles al usuario. Responde `204 No Content`. |
 | POST   | `/auth/login`  | Usuario y contraseña | Emite un token Bearer válido durante una hora. |
 | GET    | `/auth/me`     | Header `Authorization: Bearer <token>` | Devuelve el perfil del usuario autenticado. |
 | GET    | `/health`      | —                | Estado de la API y de la base de datos.                              |
@@ -62,7 +63,7 @@ almacenamiento persistente.
 }
 ```
 
-- El perfil contiene `id` (UUID) y `username`. La contraseña se almacena como hash mediante ASP.NET Core Identity.
+- El perfil contiene `id` (UUID), `username` y `roles`. La contraseña se almacena como hash mediante ASP.NET Core Identity.
 - El nombre de usuario admite de 3 a 64 caracteres entre letras de la A a la Z, números, puntos, guiones y guiones bajos.
   La búsqueda y la unicidad ignoran las mayúsculas. Si el nombre está ocupado, el CRUD devuelve `409 Conflict`.
 - La contraseña admite de 12 a 128 caracteres y conserva los espacios. En `PUT /users/{id}`, enviá `username` y omití
@@ -71,6 +72,21 @@ almacenamiento persistente.
   al consultar `GET /auth/me`. Volvé a iniciar sesión cuando venza el token.
 - El login responde `401` ante credenciales inválidas y limita los intentos a 60 solicitudes por minuto por instancia.
   Al alcanzar el límite, responde `429`.
+
+### Roles de usuario
+
+`POST /users/{id}/roles` recibe uno o más roles por nombre.
+
+```json
+{
+  "roles": ["OFICINA", "CHOFER"]
+}
+```
+
+Los roles se almacenan como `ADMINISTRADOR = 0`, `OFICINA = 1` y `CHOFER = 2`.
+Los usuarios nuevos y los existentes empiezan con `roles: []`. Asignar roles conserva los anteriores y repetir una
+asignación devuelve `204` sin duplicarla. Si el usuario no existe, devuelve `404`. El CRUD y `GET /auth/me`
+devuelven los roles vigentes. Los permisos de acceso siguen definidos por la autenticación de cada endpoint.
 
 ### Reglas de negocio
 

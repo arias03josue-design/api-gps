@@ -24,6 +24,8 @@ internal static class UserEndpoints
             .ProducesProblem(StatusCodes.Status409Conflict);
         users.MapDelete("/{id:guid}", DeleteAsync).WithName("DeleteUser")
             .ProducesProblem(StatusCodes.Status404NotFound);
+        users.MapPost("/{id:guid}/roles", AddRolesAsync).WithName("AddUserRoles")
+            .ProducesProblem(StatusCodes.Status404NotFound);
 
         return app;
     }
@@ -76,6 +78,23 @@ internal static class UserEndpoints
     private static async Task<Results<NoContent, NotFound>> DeleteAsync(
         Guid id, UserService users, CancellationToken cancellationToken) =>
         await users.DeleteAsync(id, cancellationToken) ? TypedResults.NoContent() : TypedResults.NotFound();
+
+    /// <summary>Agrega uno o más roles al usuario y conserva los roles ya asignados.</summary>
+    private static async Task<Results<NoContent, NotFound, ValidationProblem>> AddRolesAsync(
+        Guid id, AddUserRolesRequest request, UserService users, CancellationToken cancellationToken)
+    {
+        if (request.Roles is not { Length: > 0 } || request.Roles.Any(role => !Enum.IsDefined(role)))
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["roles"] = ["Enviá al menos un rol válido: ADMINISTRADOR, OFICINA o CHOFER."],
+            });
+        }
+
+        return await users.AddRolesAsync(id, request.Roles, cancellationToken)
+            ? TypedResults.NoContent()
+            : TypedResults.NotFound();
+    }
 
     private static ProblemHttpResult WriteProblem(UserWriteResult result) => result switch
     {

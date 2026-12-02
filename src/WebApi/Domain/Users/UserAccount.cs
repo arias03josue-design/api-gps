@@ -23,6 +23,7 @@ internal sealed class UserAccount
     public string NormalizedUsername { get; private set; } = string.Empty;
     public string PasswordHash { get; private set; } = string.Empty;
     public Guid Version { get; private set; }
+    public ICollection<UserRoleAssignment> RoleAssignments { get; } = [];
 
     public void Update(string username, string passwordHash)
     {

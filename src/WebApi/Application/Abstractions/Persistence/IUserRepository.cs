@@ -12,6 +12,7 @@ internal interface IUserRepository
     Task<UserWriteResult> AddAsync(UserAccount user, CancellationToken cancellationToken);
     Task<UserWriteResult> SaveAsync(CancellationToken cancellationToken);
     Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken);
+    Task<bool> AddRolesAsync(Guid id, UserRole[] roles, CancellationToken cancellationToken);
 }
 
 internal enum UserWriteResult

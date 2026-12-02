@@ -114,6 +114,36 @@ namespace WebApi.Infrastructure.Persistence.Migrations
 
                     b.ToTable("Users", (string)null);
                 });
+
+            modelBuilder.Entity("WebApi.Domain.Users.UserRoleAssignment", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Role")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("UserId", "Role");
+
+                    b.ToTable("UserRoles", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_UserRoles_Role", "Role IN (0, 1, 2)");
+                        });
+                });
+
+            modelBuilder.Entity("WebApi.Domain.Users.UserRoleAssignment", b =>
+                {
+                    b.HasOne("WebApi.Domain.Users.UserAccount", null)
+                        .WithMany("RoleAssignments")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("WebApi.Domain.Users.UserAccount", b =>
+                {
+                    b.Navigation("RoleAssignments");
+                });
 #pragma warning restore 612, 618
         }
     }
