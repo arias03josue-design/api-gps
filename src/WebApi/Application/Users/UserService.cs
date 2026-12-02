@@ -38,7 +38,7 @@ internal sealed class UserService(IUserRepository repository, IPasswordHasher<Us
         return await repository.SaveAsync(cancellationToken);
     }
 
-    public Task<bool> DeleteAsync(Guid id, CancellationToken cancellationToken) =>
+    public Task<UserWriteResult> DeleteAsync(Guid id, CancellationToken cancellationToken) =>
         repository.DeleteAsync(id, cancellationToken);
 
     public Task<bool> AddRolesAsync(Guid id, UserRole[] roles, CancellationToken cancellationToken) =>

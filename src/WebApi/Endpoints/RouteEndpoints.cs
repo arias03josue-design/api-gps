@@ -23,9 +23,9 @@ internal static class RouteEndpoints
         return app;
     }
 
-    /// <summary>Registra el estado de la ruta de un cliente.</summary>
+    /// <summary>Registra el estado de la ruta de un chofer.</summary>
     /// <remarks>
-    /// Si ya existe una ruta con el mismo client y routeId, se actualiza su estado en lugar de duplicarse
+    /// Si ya existe una ruta con el mismo userId y routeId, se actualiza su estado en lugar de duplicarse
     /// (por ejemplo, para pasarla de Activo a Completado). Los estados posibles son Activo y Completado.
     /// </remarks>
     /// <response code="200">Estado de la ruta registrado.</response>

@@ -9,8 +9,8 @@ namespace WebApi.Application.Abstractions.Persistence;
 public interface ICoordinateReadRepository
 {
     /// <summary>
-    /// Devuelve las posiciones de la ruta <paramref name="routeId"/> del cliente <paramref name="client"/>,
+    /// Devuelve las posiciones de la ruta <paramref name="routeId"/> del chofer <paramref name="userId"/>,
     /// ordenadas por <c>CreatedAt</c> de la más antigua a la más reciente. Si no hay, devuelve una lista vacía.
     /// </summary>
-    Task<IReadOnlyList<CoordinateDto>> ListByRouteAsync(string client, string routeId, CancellationToken cancellationToken);
+    Task<IReadOnlyList<CoordinateDto>> ListByRouteAsync(Guid userId, string routeId, CancellationToken cancellationToken);
 }

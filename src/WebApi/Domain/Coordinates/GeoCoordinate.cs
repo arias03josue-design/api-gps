@@ -30,7 +30,7 @@ public sealed record GeoCoordinate
 
     /// <summary>
     /// Representación normalizada <c>"latitud,longitud"</c>: conserva los dígitos enviados
-    /// por el cliente y elimina los espacios alrededor de cada valor.
+    /// por el chofer y elimina los espacios alrededor de cada valor.
     /// </summary>
     public string Value { get; }
 

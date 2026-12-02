@@ -17,16 +17,11 @@ namespace WebApi.Infrastructure.Persistence.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.15");
 
-            modelBuilder.Entity("WebApi.Domain.Coordinates.ClientCoordinate", b =>
+            modelBuilder.Entity("WebApi.Domain.Coordinates.DriverCoordinate", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
-
-                    b.Property<string>("Client")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("TEXT");
 
                     b.Property<string>("Coordinate")
                         .IsRequired()
@@ -44,24 +39,22 @@ namespace WebApi.Infrastructure.Persistence.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
 
-                    b.HasIndex("Client", "RouteId", "CreatedAt")
+                    b.HasIndex("UserId", "RouteId", "CreatedAt")
                         .IsUnique();
 
                     b.ToTable("Coordinates", (string)null);
                 });
 
-            modelBuilder.Entity("WebApi.Domain.Routes.ClientRoute", b =>
+            modelBuilder.Entity("WebApi.Domain.Routes.DriverRoute", b =>
                 {
                     b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
-
-                    b.Property<string>("Client")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("TEXT");
 
                     b.Property<string>("RouteId")
                         .IsRequired()
@@ -76,9 +69,12 @@ namespace WebApi.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
 
-                    b.HasIndex("Client", "RouteId")
+                    b.HasIndex("UserId", "RouteId")
                         .IsUnique();
 
                     b.ToTable("Routes", (string)null);
@@ -129,6 +125,24 @@ namespace WebApi.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_UserRoles_Role", "Role IN (0, 1, 2)");
                         });
+                });
+
+            modelBuilder.Entity("WebApi.Domain.Coordinates.DriverCoordinate", b =>
+                {
+                    b.HasOne("WebApi.Domain.Users.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("WebApi.Domain.Routes.DriverRoute", b =>
+                {
+                    b.HasOne("WebApi.Domain.Users.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("WebApi.Domain.Users.UserRoleAssignment", b =>

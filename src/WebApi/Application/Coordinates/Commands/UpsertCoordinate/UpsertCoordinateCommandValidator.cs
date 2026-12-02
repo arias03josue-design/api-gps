@@ -7,7 +7,7 @@ namespace WebApi.Application.Coordinates.Commands.UpsertCoordinate;
 
 /// <summary>
 /// Valida el comando antes de llegar al manejador y reporta todos los errores a la vez.
-/// Reutiliza las reglas del dominio (<see cref="GeoCoordinate"/> y los límites de <see cref="ClientCoordinate"/>).
+/// Reutiliza las reglas del dominio (<see cref="GeoCoordinate"/> y los límites de <see cref="DriverCoordinate"/>).
 /// </summary>
 internal sealed class UpsertCoordinateCommandValidator : ICommandValidator<UpsertCoordinateCommand>
 {
@@ -15,7 +15,7 @@ internal sealed class UpsertCoordinateCommandValidator : ICommandValidator<Upser
     {
         var errors = new List<ValidationFailure>();
 
-        CommonValidationRules.ValidateClient(errors, command.Client);
+        CommonValidationRules.ValidateUserId(errors, command.UserId);
         CommonValidationRules.ValidateRouteId(errors, command.RouteId);
 
         if (string.IsNullOrWhiteSpace(command.Coordinate))
@@ -29,9 +29,9 @@ internal sealed class UpsertCoordinateCommandValidator : ICommandValidator<Upser
                 "y longitud entre -180 y 180. Ejemplo: '9.9281,-84.0907'.",
                 nameof(command.Coordinate)));
         }
-        else if (coordinate.Value.Length > ClientCoordinate.CoordinateMaxLength)
+        else if (coordinate.Value.Length > DriverCoordinate.CoordinateMaxLength)
         {
-            errors.Add(new($"La coordenada no puede superar los {ClientCoordinate.CoordinateMaxLength} caracteres.", nameof(command.Coordinate)));
+            errors.Add(new($"La coordenada no puede superar los {DriverCoordinate.CoordinateMaxLength} caracteres.", nameof(command.Coordinate)));
         }
 
         if (command.CreatedAt == default)

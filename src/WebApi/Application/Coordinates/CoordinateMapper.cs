@@ -15,9 +15,9 @@ public static partial class CoordinateMapper
     /// Proyección para <see cref="IQueryable{T}"/>: EF Core la traduce a SQL y solo lee
     /// las columnas necesarias.
     /// </summary>
-    public static partial IQueryable<CoordinateDto> ProjectToDto(this IQueryable<ClientCoordinate> query);
+    public static partial IQueryable<CoordinateDto> ProjectToDto(this IQueryable<DriverCoordinate> query);
 
-    [MapperIgnoreSource(nameof(ClientCoordinate.Id))]
-    [MapperIgnoreSource(nameof(ClientCoordinate.ReceivedAt))]
-    public static partial CoordinateDto ToDto(this ClientCoordinate coordinate);
+    [MapperIgnoreSource(nameof(DriverCoordinate.Id))]
+    [MapperIgnoreSource(nameof(DriverCoordinate.ReceivedAt))]
+    public static partial CoordinateDto ToDto(this DriverCoordinate coordinate);
 }

@@ -8,8 +8,8 @@ namespace WebApi.Application.Abstractions.Persistence;
 public interface IRouteRepository
 {
     /// <summary>
-    /// Inserta la ruta o, si ya existe una del mismo cliente con el mismo identificador de ruta,
+    /// Inserta la ruta o, si ya existe una del mismo chofer con el mismo identificador de ruta,
     /// actualiza su estado. La operación es atómica e idempotente.
     /// </summary>
-    Task UpsertAsync(ClientRoute route, CancellationToken cancellationToken);
+    Task<bool> UpsertAsync(DriverRoute route, CancellationToken cancellationToken);
 }

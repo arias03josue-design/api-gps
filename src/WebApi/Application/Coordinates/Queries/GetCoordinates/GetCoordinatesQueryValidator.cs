@@ -5,7 +5,7 @@ using WebApi.Application.Abstractions.Validation;
 namespace WebApi.Application.Coordinates.Queries.GetCoordinates;
 
 /// <summary>
-/// Exige el cliente y la ruta que se quieren consultar.
+/// Exige el chofer y la ruta que se quieren consultar.
 /// </summary>
 internal sealed class GetCoordinatesQueryValidator : IQueryValidator<GetCoordinatesQuery>
 {
@@ -13,7 +13,7 @@ internal sealed class GetCoordinatesQueryValidator : IQueryValidator<GetCoordina
     {
         var errors = new List<ValidationFailure>();
 
-        CommonValidationRules.ValidateClient(errors, query.Client);
+        CommonValidationRules.ValidateUserId(errors, query.UserId);
         CommonValidationRules.ValidateRouteId(errors, query.RouteId);
 
         return Task.FromResult(Validity.Invalid(errors));

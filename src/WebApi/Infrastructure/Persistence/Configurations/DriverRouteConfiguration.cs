@@ -1,15 +1,16 @@
 using WebApi.Domain.Routes;
+using WebApi.Domain.Users;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace WebApi.Infrastructure.Persistence.Configurations;
 
-internal sealed class ClientRouteConfiguration : IEntityTypeConfiguration<ClientRoute>
+internal sealed class DriverRouteConfiguration : IEntityTypeConfiguration<DriverRoute>
 {
     // Si se cambian estos nombres, actualice también el SQL de RouteRepository.
     public const string TableName = "Routes";
 
-    public void Configure(EntityTypeBuilder<ClientRoute> builder)
+    public void Configure(EntityTypeBuilder<DriverRoute> builder)
     {
         builder.ToTable(TableName);
 
@@ -18,12 +19,13 @@ internal sealed class ClientRouteConfiguration : IEntityTypeConfiguration<Client
         builder.Property(route => route.Id)
             .ValueGeneratedOnAdd();
 
-        builder.Property(route => route.Client)
-            .HasMaxLength(ClientRoute.ClientMaxLength)
-            .IsRequired();
+        builder.HasOne<UserAccount>()
+            .WithMany()
+            .HasForeignKey(route => route.UserId)
+            .OnDelete(DeleteBehavior.NoAction);
 
         builder.Property(route => route.RouteId)
-            .HasMaxLength(ClientRoute.RouteIdMaxLength)
+            .HasMaxLength(DriverRoute.RouteIdMaxLength)
             .IsRequired();
 
         // Se guarda el nombre del estado ("Activo", "Completado") para que la base sea legible
@@ -36,9 +38,9 @@ internal sealed class ClientRouteConfiguration : IEntityTypeConfiguration<Client
         builder.Property(route => route.UpdatedAt)
             .IsRequired();
 
-        // Una sola ruta por cliente e identificador: hace idempotente el PUT y es el destino
+        // Una sola ruta por chofer e identificador: hace idempotente el PUT y es el destino
         // del "ON CONFLICT" del upsert.
-        builder.HasIndex(route => new { route.Client, route.RouteId })
+        builder.HasIndex(route => new { route.UserId, route.RouteId })
             .IsUnique();
     }
 }

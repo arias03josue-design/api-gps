@@ -23,7 +23,8 @@ internal static class UserEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound)
             .ProducesProblem(StatusCodes.Status409Conflict);
         users.MapDelete("/{id:guid}", DeleteAsync).WithName("DeleteUser")
-            .ProducesProblem(StatusCodes.Status404NotFound);
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
         users.MapPost("/{id:guid}/roles", AddRolesAsync).WithName("AddUserRoles")
             .ProducesProblem(StatusCodes.Status404NotFound);
 
@@ -74,10 +75,13 @@ internal static class UserEndpoints
         return result == UserWriteResult.Saved ? TypedResults.NoContent() : WriteProblem(result);
     }
 
-    /// <summary>Elimina un usuario e invalida sus tokens.</summary>
-    private static async Task<Results<NoContent, NotFound>> DeleteAsync(
-        Guid id, UserService users, CancellationToken cancellationToken) =>
-        await users.DeleteAsync(id, cancellationToken) ? TypedResults.NoContent() : TypedResults.NotFound();
+    /// <summary>Elimina un usuario sin historial GPS e invalida sus tokens.</summary>
+    private static async Task<Results<NoContent, ProblemHttpResult>> DeleteAsync(
+        Guid id, UserService users, CancellationToken cancellationToken)
+    {
+        var result = await users.DeleteAsync(id, cancellationToken);
+        return result == UserWriteResult.Saved ? TypedResults.NoContent() : WriteProblem(result);
+    }
 
     /// <summary>Agrega uno o más roles al usuario y conserva los roles ya asignados.</summary>
     private static async Task<Results<NoContent, NotFound, ValidationProblem>> AddRolesAsync(
@@ -104,6 +108,8 @@ internal static class UserEndpoints
             statusCode: StatusCodes.Status409Conflict, title: "El nombre de usuario ya está en uso"),
         UserWriteResult.ConcurrentUpdate => TypedResults.Problem(
             statusCode: StatusCodes.Status409Conflict, title: "El usuario cambió durante la operación"),
+        UserWriteResult.HasGpsHistory => TypedResults.Problem(
+            statusCode: StatusCodes.Status409Conflict, title: "El usuario tiene rutas o coordenadas registradas"),
         _ => throw new ArgumentOutOfRangeException(nameof(result)),
     };
 }

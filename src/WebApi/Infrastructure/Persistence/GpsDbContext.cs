@@ -8,9 +8,9 @@ namespace WebApi.Infrastructure.Persistence;
 
 public sealed class GpsDbContext(DbContextOptions<GpsDbContext> options) : DbContext(options)
 {
-    public DbSet<ClientCoordinate> Coordinates => Set<ClientCoordinate>();
+    public DbSet<DriverCoordinate> Coordinates => Set<DriverCoordinate>();
 
-    public DbSet<ClientRoute> Routes => Set<ClientRoute>();
+    public DbSet<DriverRoute> Routes => Set<DriverRoute>();
     internal DbSet<UserAccount> Users => Set<UserAccount>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>

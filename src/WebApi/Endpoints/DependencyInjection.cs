@@ -87,7 +87,7 @@ internal static class DependencyInjection
             settings.DocumentName = "v1";
             settings.Title = "API GPS";
             settings.Version = "v1";
-            settings.Description = "API para registrar y consultar las coordenadas GPS reportadas por los clientes y registrar el estado de sus rutas.";
+            settings.Description = "API para registrar y consultar las coordenadas GPS de los choferes y registrar el estado de sus rutas.";
 
             settings.AddSecurity(ApiKeyAuthenticationDefaults.AuthenticationScheme, new OpenApiSecurityScheme
             {
@@ -107,8 +107,8 @@ internal static class DependencyInjection
 
             settings.SchemaSettings.SchemaProcessors.Add(new RequireNonNullablePropertiesSchemaProcessor());
 
-            // Documenta como obligatorio todo parámetro sin valor por defecto. client y routeId del GET se
-            // reciben como string? (para validarlos en la capa de aplicación) pero son obligatorios.
+            // userId y routeId son obligatorios en el GET. Se reciben como nullable para validarlos
+            // en la capa de aplicación cuando están ausentes.
             settings.RequireParametersWithoutDefault = true;
         });
 

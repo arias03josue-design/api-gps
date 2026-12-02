@@ -4,22 +4,21 @@ using WebApi.Domain.Coordinates;
 namespace WebApi.Domain.Routes;
 
 /// <summary>
-/// Ruta que realiza un cliente y su estado actual. Hay una sola ruta por cliente e identificador
+/// Ruta que realiza un chofer y su estado actual. Hay una sola ruta por chofer e identificador
 /// de ruta: reenviarla actualiza su estado en lugar de duplicarla.
 /// </summary>
-public sealed class ClientRoute
+public sealed class DriverRoute
 {
-    public const int ClientMaxLength = ClientCoordinate.ClientMaxLength;
-    public const int RouteIdMaxLength = ClientCoordinate.RouteIdMaxLength;
+    public const int RouteIdMaxLength = DriverCoordinate.RouteIdMaxLength;
 
     // Constructor requerido por EF Core para materializar la entidad.
-    private ClientRoute()
+    private DriverRoute()
     {
     }
 
-    private ClientRoute(string client, string routeId, RouteStatus status, DateTimeOffset updatedAt)
+    private DriverRoute(Guid userId, string routeId, RouteStatus status, DateTimeOffset updatedAt)
     {
-        Client = client;
+        UserId = userId;
         RouteId = routeId;
         Status = status;
         UpdatedAt = updatedAt;
@@ -27,8 +26,8 @@ public sealed class ClientRoute
 
     public long Id { get; private set; }
 
-    /// <summary>Identificador del cliente que realiza la ruta.</summary>
-    public string Client { get; private set; } = string.Empty;
+    /// <summary>Identificador del chofer que realiza la ruta.</summary>
+    public Guid UserId { get; private set; }
 
     /// <summary>Identificador de la ruta (el mismo que usan sus posiciones).</summary>
     public string RouteId { get; private set; } = string.Empty;
@@ -42,9 +41,13 @@ public sealed class ClientRoute
     /// Crea una ruta válida. Los textos se recortan y la fecha se normaliza a UTC.
     /// </summary>
     /// <exception cref="DomainException">Si algún dato viola las reglas del dominio.</exception>
-    public static ClientRoute Create(string client, string routeId, RouteStatus status, DateTimeOffset updatedAt)
+    public static DriverRoute Create(Guid userId, string routeId, RouteStatus status, DateTimeOffset updatedAt)
     {
-        var normalizedClient = RequiredText.Normalize(client, ClientMaxLength, "El cliente");
+        if (userId == Guid.Empty)
+        {
+            throw new DomainException("El identificador del chofer (userId) es obligatorio.");
+        }
+
         var normalizedRouteId = RequiredText.Normalize(routeId, RouteIdMaxLength, "El identificador de la ruta");
 
         if (!Enum.IsDefined(status))
@@ -52,6 +55,6 @@ public sealed class ClientRoute
             throw new DomainException($"El estado de la ruta no es válido. Valores posibles: {string.Join(", ", Enum.GetNames<RouteStatus>())}.");
         }
 
-        return new ClientRoute(normalizedClient, normalizedRouteId, status, updatedAt.ToUniversalTime());
+        return new DriverRoute(userId, normalizedRouteId, status, updatedAt.ToUniversalTime());
     }
 }

@@ -8,8 +8,8 @@ namespace WebApi.Application.Abstractions.Persistence;
 public interface ICoordinateRepository
 {
     /// <summary>
-    /// Agrega la posición al historial o, si ya existe una del mismo cliente, en la misma ruta y
+    /// Agrega la posición al historial o, si ya existe una del mismo chofer, en la misma ruta y
     /// con el mismo <c>CreatedAt</c>, la reemplaza. La operación es atómica e idempotente.
     /// </summary>
-    Task UpsertAsync(ClientCoordinate coordinate, CancellationToken cancellationToken);
+    Task<bool> UpsertAsync(DriverCoordinate coordinate, CancellationToken cancellationToken);
 }

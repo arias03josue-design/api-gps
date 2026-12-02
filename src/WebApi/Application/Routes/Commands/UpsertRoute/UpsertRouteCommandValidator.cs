@@ -15,7 +15,7 @@ internal sealed class UpsertRouteCommandValidator : ICommandValidator<UpsertRout
         var errors = new List<ValidationFailure>();
 
         CommonValidationRules.ValidateRouteId(errors, command.RouteId);
-        CommonValidationRules.ValidateClient(errors, command.Client);
+        CommonValidationRules.ValidateUserId(errors, command.UserId);
 
         if (!Enum.IsDefined(command.Status))
         {

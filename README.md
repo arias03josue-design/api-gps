@@ -1,6 +1,6 @@
 # API GPS
 
-API minimal en **.NET 10** para registrar y consultar las posiciones GPS que reportan los clientes durante sus rutas.
+API minimal en **.NET 10** para registrar y consultar las posiciones GPS de los choferes durante sus rutas.
 Usa Clean Architecture, CQRS con LiteBus, Riok.Mapperly, NSwag y SQLite, y se despliega con Docker con
 almacenamiento persistente.
 
@@ -8,14 +8,14 @@ almacenamiento persistente.
 
 | Método | Ruta           | Autenticación    | Descripción                                                          |
 |--------|----------------|------------------|----------------------------------------------------------------------|
-| PUT    | `/coordinate`  | Header `ApiKey`  | Registra una posición del cliente en una ruta. Responde `200 OK` sin cuerpo. |
-| GET    | `/coordinate?client={client}&routeId={routeId}` | Header `ApiKey` | Lista las posiciones de una ruta, de la más antigua a la más reciente. `client` y `routeId` son obligatorios. |
-| PUT    | `/route`       | Header `ApiKey`  | Registra el estado (`Activo` o `Completado`) de la ruta de un cliente. Responde `200 OK` sin cuerpo. |
+| PUT    | `/coordinate`  | Header `ApiKey`  | Registra una posición del chofer en una ruta. Responde `200 OK` sin cuerpo. |
+| GET    | `/coordinate?userId={userId}&routeId={routeId}` | Header `ApiKey` | Lista las posiciones de la ruta del chofer de la más antigua a la más reciente. |
+| PUT    | `/route`       | Header `ApiKey`  | Registra el estado (`Activo` o `Completado`) de una ruta del chofer. Responde `200 OK` sin cuerpo. |
 | POST   | `/users`       | Header `ApiKey`  | Crea un usuario y devuelve su perfil con `201 Created`. |
 | GET    | `/users`       | Header `ApiKey`  | Lista los perfiles de usuario por nombre. |
 | GET    | `/users/{id}`  | Header `ApiKey`  | Obtiene el perfil de un usuario. |
 | PUT    | `/users/{id}`  | Header `ApiKey`  | Actualiza el nombre de usuario y, opcionalmente, la contraseña. Responde `204 No Content`. |
-| DELETE | `/users/{id}`  | Header `ApiKey`  | Elimina el usuario. Responde `204 No Content`. |
+| DELETE | `/users/{id}`  | Header `ApiKey`  | Elimina al usuario con `204 No Content`. Si el usuario tiene historial GPS, responde `409 Conflict`. |
 | POST   | `/users/{id}/roles` | Header `ApiKey` | Agrega roles al usuario. Responde `204 No Content`. |
 | POST   | `/auth/login`  | Usuario y contraseña | Emite un token Bearer válido durante una hora. |
 | GET    | `/auth/me`     | Header `Authorization: Bearer <token>` | Devuelve el perfil del usuario autenticado. |
@@ -26,19 +26,19 @@ almacenamiento persistente.
 
 ```json
 {
-  "client": "device-01",
+  "userId": "583427b1-5c2a-4e96-a9e5-d7ad66bc12d5",
   "routeId": "ruta-001",
   "coordinate": "9.9281,-84.0907",
   "createdAt": "2026-11-18T15:30:00Z"
 }
 ```
 
-**GET /coordinate?client=device-01&routeId=ruta-001**
+**GET /coordinate?userId=583427b1-5c2a-4e96-a9e5-d7ad66bc12d5&routeId=ruta-001**
 
 ```json
 [
-  { "client": "device-01", "routeId": "ruta-001", "coordinate": "9.9281,-84.0907", "createdAt": "2026-11-18T15:30:00+00:00" },
-  { "client": "device-01", "routeId": "ruta-001", "coordinate": "9.9290,-84.0900", "createdAt": "2026-11-18T15:31:00+00:00" }
+  { "userId": "583427b1-5c2a-4e96-a9e5-d7ad66bc12d5", "routeId": "ruta-001", "coordinate": "9.9281,-84.0907", "createdAt": "2026-11-18T15:30:00+00:00" },
+  { "userId": "583427b1-5c2a-4e96-a9e5-d7ad66bc12d5", "routeId": "ruta-001", "coordinate": "9.9290,-84.0900", "createdAt": "2026-11-18T15:31:00+00:00" }
 ]
 ```
 
@@ -47,7 +47,7 @@ almacenamiento persistente.
 ```json
 {
   "routeId": "ruta-001",
-  "client": "device-01",
+  "userId": "583427b1-5c2a-4e96-a9e5-d7ad66bc12d5",
   "status": "Activo"
 }
 ```
@@ -90,16 +90,18 @@ devuelven los roles vigentes. Los permisos de acceso siguen definidos por la aut
 
 ### Reglas de negocio
 
-- **Historial por ruta**: cada PUT agrega la posición al historial de la ruta indicada en `routeId`.
-  Es un texto obligatorio de hasta 100 caracteres (GUID, número o código, según lo genere el cliente).
-- **Idempotencia del PUT**: la combinación `client` + `routeId` + `createdAt` es única. Reenviar la
+- Las rutas y las coordenadas identifican al chofer mediante `userId`, el UUID devuelto por `POST /users`.
+  Asigná el rol `CHOFER` con `POST /users/{id}/roles` antes de usar ese identificador. Los tres endpoints GPS
+  devuelven `400` si el usuario no existe o no tiene ese rol.
+- Cada PUT de coordenadas agrega una posición al historial de `routeId`, un texto obligatorio de hasta 100 caracteres.
+- **Idempotencia del PUT**: la combinación `userId` + `routeId` + `createdAt` es única. Reenviar la
   misma lectura (por ejemplo, un reintento) **actualiza** esa posición en lugar de duplicarla. Es un
   upsert atómico de SQLite (`INSERT ... ON CONFLICT DO UPDATE`), seguro ante peticiones concurrentes.
-- **GET por ruta**: exige `client` y `routeId` como parámetros de consulta y devuelve solo las
+- **GET por ruta**: exige `userId` y `routeId` como parámetros de consulta y devuelve solo las
   posiciones de esa ruta, ordenadas por `createdAt` de la más antigua a la más reciente (las del mismo
-  instante, por orden de llegada). Los valores se comparan de forma exacta: se ignoran los espacios
-  alrededor, pero se distinguen mayúsculas y minúsculas. Si la ruta no tiene posiciones, devuelve `[]`.
-- **Estado de la ruta (`PUT /route`)**: hay una sola ruta por `client` + `routeId`. Reenviarla
+  instante, por orden de llegada). `routeId` distingue mayúsculas y minúsculas e ignora los espacios
+  alrededor. Si la ruta no tiene posiciones, devuelve `[]`.
+- **Estado de la ruta (`PUT /route`)**: hay una sola ruta por `userId` + `routeId`. Reenviarla
   **actualiza** su estado (por ejemplo, de `Activo` a `Completado`) con el mismo upsert atómico.
   `status` es obligatorio y solo admite `Activo` o `Completado`, como texto (sin distinguir
   mayúsculas; no se aceptan números). Cualquier otro valor responde `400`. El `routeId` es el mismo
@@ -307,6 +309,11 @@ Notas de despliegue:
 
 ## Migraciones de base de datos
 
+La migración a `userId` vincula las filas cuyo antiguo `client` coincide con el UUID de un usuario con rol
+`CHOFER`. Si varios valores históricos identificaban al mismo chofer en la misma ruta o instante, se vincula
+el registro más reciente. Las filas restantes se preservan en `LegacyRoutes` y `LegacyCoordinates`.
+Si una reversión encuentra una clave duplicada al reincorporar el historial, SQLite revierte la operación completa.
+
 Las migraciones se aplican automáticamente al iniciar la API. Para crear una nueva tras cambiar el modelo:
 
 ```bash
@@ -320,13 +327,13 @@ dotnet ef migrations add NombreDeLaMigracion --project src/WebApi --output-dir I
 ## Ejemplos con curl
 
 ```bash
-curl -X PUT http://127.0.0.1:5002/coordinate -H "ApiKey: <su-clave>" -H "Content-Type: application/json" -d '{"client":"device-01","routeId":"ruta-001","coordinate":"9.9281,-84.0907","createdAt":"2026-11-18T15:30:00Z"}'
+curl -X PUT http://127.0.0.1:5002/coordinate -H "ApiKey: <su-clave>" -H "Content-Type: application/json" -d '{"userId":"583427b1-5c2a-4e96-a9e5-d7ad66bc12d5","routeId":"ruta-001","coordinate":"9.9281,-84.0907","createdAt":"2026-11-18T15:30:00Z"}'
 ```
 
 ```bash
-curl "http://127.0.0.1:5002/coordinate?client=device-01&routeId=ruta-001" -H "ApiKey: <su-clave>"
+curl "http://127.0.0.1:5002/coordinate?userId=583427b1-5c2a-4e96-a9e5-d7ad66bc12d5&routeId=ruta-001" -H "ApiKey: <su-clave>"
 ```
 
 ```bash
-curl -X PUT http://127.0.0.1:5002/route -H "ApiKey: <su-clave>" -H "Content-Type: application/json" -d '{"routeId":"ruta-001","client":"device-01","status":"Completado"}'
+curl -X PUT http://127.0.0.1:5002/route -H "ApiKey: <su-clave>" -H "Content-Type: application/json" -d '{"routeId":"ruta-001","userId":"583427b1-5c2a-4e96-a9e5-d7ad66bc12d5","status":"Completado"}'
 ```

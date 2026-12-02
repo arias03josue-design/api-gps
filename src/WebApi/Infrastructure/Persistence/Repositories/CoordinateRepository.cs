@@ -1,24 +1,25 @@
 using WebApi.Application.Abstractions.Persistence;
 using WebApi.Domain.Coordinates;
+using WebApi.Domain.Users;
 using Microsoft.EntityFrameworkCore;
 
 namespace WebApi.Infrastructure.Persistence.Repositories;
 
 internal sealed class CoordinateRepository(GpsDbContext dbContext) : ICoordinateRepository
 {
-    public Task UpsertAsync(ClientCoordinate coordinate, CancellationToken cancellationToken) =>
-        // Upsert nativo de SQLite en una sola sentencia: cada posición nueva se agrega al historial y,
-        // al ser atómico, los reintentos o peticiones concurrentes con el mismo cliente, ruta y
-        // CreatedAt nunca generan duplicados (se actualiza la posición existente).
-        // Los valores interpolados se envían como parámetros (no hay riesgo de inyección SQL).
+    public async Task<bool> UpsertAsync(DriverCoordinate coordinate, CancellationToken cancellationToken) =>
+        // La asignación del rol y el upsert se comprueban en la misma sentencia.
         // Las fechas se envían como DateTime UTC, igual que las guarda UtcDateTimeOffsetConverter.
-        dbContext.Database.ExecuteSqlAsync(
+        await dbContext.Database.ExecuteSqlAsync(
             $"""
-             INSERT INTO "Coordinates" ("Client", "RouteId", "Coordinate", "CreatedAt", "ReceivedAt")
-             VALUES ({coordinate.Client}, {coordinate.RouteId}, {coordinate.Coordinate}, {coordinate.CreatedAt.UtcDateTime}, {coordinate.ReceivedAt.UtcDateTime})
-             ON CONFLICT ("Client", "RouteId", "CreatedAt") DO UPDATE SET
+             INSERT INTO "Coordinates" ("UserId", "RouteId", "Coordinate", "CreatedAt", "ReceivedAt")
+             SELECT users."Id", {coordinate.RouteId}, {coordinate.Coordinate}, {coordinate.CreatedAt.UtcDateTime}, {coordinate.ReceivedAt.UtcDateTime}
+             FROM "Users" AS users
+             JOIN "UserRoles" AS roles ON roles."UserId" = users."Id"
+             WHERE users."Id" = {coordinate.UserId} AND roles."Role" = {(int)UserRole.CHOFER}
+             ON CONFLICT ("UserId", "RouteId", "CreatedAt") DO UPDATE SET
                  "Coordinate" = excluded."Coordinate",
                  "ReceivedAt" = excluded."ReceivedAt";
              """,
-            cancellationToken);
+            cancellationToken) > 0;
 }
