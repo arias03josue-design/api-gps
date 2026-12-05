@@ -12,7 +12,7 @@ internal interface IUserRepository
     Task<UserWriteResult> AddAsync(UserAccount user, CancellationToken cancellationToken);
     Task<UserWriteResult> SaveAsync(CancellationToken cancellationToken);
     Task<UserWriteResult> DeleteAsync(Guid id, CancellationToken cancellationToken);
-    Task<bool> AddRolesAsync(Guid id, UserRole[] roles, CancellationToken cancellationToken);
+    Task<UserWriteResult> SetRoleAsync(Guid id, UserRole role, bool replace, CancellationToken cancellationToken);
     Task<bool> HasRoleAsync(Guid id, UserRole role, CancellationToken cancellationToken);
 }
 
@@ -22,5 +22,6 @@ internal enum UserWriteResult
     NotFound,
     DuplicateUsername,
     ConcurrentUpdate,
-    HasGpsHistory
+    HasGpsHistory,
+    RoleAlreadyAssigned
 }

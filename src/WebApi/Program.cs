@@ -45,5 +45,6 @@ app.MapCoordinateEndpoints();
 app.MapRouteEndpoints();
 app.MapUserEndpoints();
 app.MapAuthEndpoints();
+app.MapPanelEndpoints();
 
 await app.RunAsync();

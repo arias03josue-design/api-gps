@@ -16,12 +16,13 @@ internal sealed class UserService(IUserRepository repository, IPasswordHasher<Us
         repository.GetProfileAsync(session.UserId, session.Version, cancellationToken);
 
     public async Task<(UserWriteResult Result, UserProfile User)> CreateAsync(
-        string username, string password, CancellationToken cancellationToken)
+        string username, string password, UserRole role, CancellationToken cancellationToken)
     {
         var user = new UserAccount(username);
         user.Update(username, passwordHasher.HashPassword(user, password));
+        user.RoleAssignments.Add(new UserRoleAssignment(user.Id, role));
         var result = await repository.AddAsync(user, cancellationToken);
-        return (result, new UserProfile(user.Id, user.Username, []));
+        return (result, new UserProfile(user.Id, user.Username, [role]));
     }
 
     public async Task<UserWriteResult> UpdateAsync(
@@ -41,8 +42,8 @@ internal sealed class UserService(IUserRepository repository, IPasswordHasher<Us
     public Task<UserWriteResult> DeleteAsync(Guid id, CancellationToken cancellationToken) =>
         repository.DeleteAsync(id, cancellationToken);
 
-    public Task<bool> AddRolesAsync(Guid id, UserRole[] roles, CancellationToken cancellationToken) =>
-        repository.AddRolesAsync(id, roles, cancellationToken);
+    public Task<UserWriteResult> SetRoleAsync(Guid id, UserRole role, bool replace, CancellationToken cancellationToken) =>
+        repository.SetRoleAsync(id, role, replace, cancellationToken);
 
     public async Task<UserSession?> AuthenticateAsync(
         string username, string password, CancellationToken cancellationToken)

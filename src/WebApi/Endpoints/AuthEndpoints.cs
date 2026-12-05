@@ -78,17 +78,22 @@ internal static class AuthEndpoints
         HttpContext context, UserService users, CancellationToken cancellationToken)
     {
         context.Response.Headers.CacheControl = "no-store";
-        if (!Guid.TryParse(context.User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId) ||
-            !Guid.TryParse(context.User.FindFirstValue(UserVersionClaim), out var version))
+        if (GetSession(context.User) is not { } session)
         {
             return TypedResults.Challenge(authenticationSchemes: [Scheme]);
         }
 
-        var user = await users.GetSessionUserAsync(new UserSession(userId, version), cancellationToken);
+        var user = await users.GetSessionUserAsync(session, cancellationToken);
         return user is null
             ? TypedResults.Challenge(authenticationSchemes: [Scheme])
             : TypedResults.Ok(user);
     }
+
+    internal static UserSession? GetSession(ClaimsPrincipal principal) =>
+        Guid.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out var userId) &&
+        Guid.TryParse(principal.FindFirstValue(UserVersionClaim), out var version)
+            ? new UserSession(userId, version)
+            : null;
 
     private static ProblemHttpResult InvalidCredentials() =>
         TypedResults.Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Credenciales inválidas");

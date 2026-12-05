@@ -33,16 +33,17 @@ internal static class UserEndpoints
 
     /// <summary>Crea un usuario que puede iniciar sesión.</summary>
     private static async Task<Results<CreatedAtRoute<UserProfile>, ValidationProblem, ProblemHttpResult>> CreateAsync(
-        UserCredentialsRequest request, UserService users, CancellationToken cancellationToken)
+        CreateUserRequest request, UserService users, CancellationToken cancellationToken)
     {
         var username = request.Username?.Trim() ?? string.Empty;
         var errors = UserInputValidation.Validate(username, request.Password, passwordRequired: true);
+        if (request.Role is not { } role || !Enum.IsDefined(role)) errors["role"] = ["Elegí un rol válido."];
         if (errors.Count != 0)
         {
             return TypedResults.ValidationProblem(errors);
         }
 
-        var (result, user) = await users.CreateAsync(username, request.Password, cancellationToken);
+        var (result, user) = await users.CreateAsync(username, request.Password, request.Role!.Value, cancellationToken);
         return result == UserWriteResult.Saved
             ? TypedResults.CreatedAtRoute(user, "GetUser", new { id = user.Id })
             : WriteProblem(result);
@@ -83,24 +84,23 @@ internal static class UserEndpoints
         return result == UserWriteResult.Saved ? TypedResults.NoContent() : WriteProblem(result);
     }
 
-    /// <summary>Agrega uno o más roles al usuario y conserva los roles ya asignados.</summary>
-    private static async Task<Results<NoContent, NotFound, ValidationProblem>> AddRolesAsync(
+    /// <summary>Asigna el rol inicial de una cuenta. Cada cuenta admite un solo rol.</summary>
+    private static async Task<Results<NoContent, ValidationProblem, ProblemHttpResult>> AddRolesAsync(
         Guid id, AddUserRolesRequest request, UserService users, CancellationToken cancellationToken)
     {
-        if (request.Roles is not { Length: > 0 } || request.Roles.Any(role => !Enum.IsDefined(role)))
+        if (request.Roles is not { Length: 1 } || !Enum.IsDefined(request.Roles[0]))
         {
             return TypedResults.ValidationProblem(new Dictionary<string, string[]>
             {
-                ["roles"] = ["Enviá al menos un rol válido: ADMINISTRADOR, OFICINA o CHOFER."],
+                ["roles"] = ["Enviá un solo rol válido: ADMINISTRADOR, OFICINA o CHOFER."],
             });
         }
 
-        return await users.AddRolesAsync(id, request.Roles, cancellationToken)
-            ? TypedResults.NoContent()
-            : TypedResults.NotFound();
+        var result = await users.SetRoleAsync(id, request.Roles[0], replace: false, cancellationToken);
+        return result == UserWriteResult.Saved ? TypedResults.NoContent() : WriteProblem(result);
     }
 
-    private static ProblemHttpResult WriteProblem(UserWriteResult result) => result switch
+    internal static ProblemHttpResult WriteProblem(UserWriteResult result) => result switch
     {
         UserWriteResult.NotFound => TypedResults.Problem(
             statusCode: StatusCodes.Status404NotFound, title: "Usuario no encontrado"),
@@ -110,6 +110,8 @@ internal static class UserEndpoints
             statusCode: StatusCodes.Status409Conflict, title: "El usuario cambió durante la operación"),
         UserWriteResult.HasGpsHistory => TypedResults.Problem(
             statusCode: StatusCodes.Status409Conflict, title: "El usuario tiene rutas o coordenadas registradas"),
+        UserWriteResult.RoleAlreadyAssigned => TypedResults.Problem(
+            statusCode: StatusCodes.Status409Conflict, title: "La cuenta ya tiene un rol asignado"),
         _ => throw new ArgumentOutOfRangeException(nameof(result)),
     };
 }

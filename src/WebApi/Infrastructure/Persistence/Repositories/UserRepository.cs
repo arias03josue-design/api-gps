@@ -1,5 +1,4 @@
 using System.Linq.Expressions;
-using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using WebApi.Application.Abstractions.Persistence;
@@ -77,20 +76,26 @@ internal sealed class UserRepository(GpsDbContext dbContext) : IUserRepository
         dbContext.Users.AnyAsync(user => user.Id == id &&
             user.RoleAssignments.Any(assignment => assignment.Role == role), cancellationToken);
 
-    public async Task<bool> AddRolesAsync(Guid id, UserRole[] roles, CancellationToken cancellationToken)
+    public async Task<UserWriteResult> SetRoleAsync(Guid id, UserRole role, bool replace, CancellationToken cancellationToken)
     {
-        var roleIds = JsonSerializer.Serialize(roles.Select(role => (int)role));
-        // Una sola escritura agrega todos los roles y permite reintentos sin duplicar asignaciones.
-        var inserted = await dbContext.Database.ExecuteSqlAsync(
+        await using var transaction = dbContext.Database.CurrentTransaction is null
+            ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+        var profile = await GetProfileAsync(id, version: null, cancellationToken);
+        if (profile is null) return UserWriteResult.NotFound;
+        if (profile.Roles.Contains(role)) return UserWriteResult.Saved;
+        if (!replace && profile.Roles.Length > 0) return UserWriteResult.RoleAlreadyAssigned;
+
+        await dbContext.Database.ExecuteSqlAsync(
             $"""
-             INSERT INTO "UserRoles" ("UserId", "Role")
-             SELECT "Users"."Id", requested.value
-             FROM "Users" CROSS JOIN json_each({roleIds}) AS requested
-             WHERE "Users"."Id" = {id}
-             ON CONFLICT ("UserId", "Role") DO NOTHING
+             INSERT INTO "UserRoles" ("UserId", "Role") VALUES ({id}, {(int)role})
+             ON CONFLICT ("UserId") DO UPDATE SET "Role" = excluded."Role"
              """,
             cancellationToken);
-
-        return inserted > 0 || await dbContext.Users.AnyAsync(user => user.Id == id, cancellationToken);
+        var version = Guid.NewGuid();
+        await dbContext.Users.Where(user => user.Id == id)
+            .ExecuteUpdateAsync(update => update.SetProperty(user => user.Version, version), cancellationToken);
+        if (transaction is not null) await transaction.CommitAsync(cancellationToken);
+        return UserWriteResult.Saved;
     }
 }

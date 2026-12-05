@@ -16,9 +16,15 @@ almacenamiento persistente.
 | GET    | `/users/{id}`  | Header `ApiKey`  | Obtiene el perfil de un usuario. |
 | PUT    | `/users/{id}`  | Header `ApiKey`  | Actualiza el nombre de usuario y, opcionalmente, la contraseña. Responde `204 No Content`. |
 | DELETE | `/users/{id}`  | Header `ApiKey`  | Elimina al usuario con `204 No Content`. Si el usuario tiene historial GPS, responde `409 Conflict`. |
-| POST   | `/users/{id}/roles` | Header `ApiKey` | Agrega roles al usuario. Responde `204 No Content`. |
+| POST   | `/users/{id}/roles` | Header `ApiKey` | Asigna el rol inicial de una cuenta existente. Responde `204 No Content`. |
 | POST   | `/auth/login`  | Usuario y contraseña | Emite un token Bearer válido durante una hora. |
 | GET    | `/auth/me`     | Header `Authorization: Bearer <token>` | Devuelve el perfil del usuario autenticado. |
+| GET    | `/panel/users` | Bearer | El administrador ve todas las cuentas. Oficina ve las cuentas de choferes. |
+| POST   | `/panel/users` | Bearer de administrador | Crea una cuenta con un rol. |
+| PUT    | `/panel/users/{id}/password` | Bearer | Cambia la contraseña. Oficina solo puede cambiar la de un chofer. |
+| PUT    | `/panel/users/{id}/role` | Bearer de administrador | Asigna o reemplaza el rol de una cuenta. |
+| GET    | `/panel/routes?userId={userId}` | Bearer | Lista las rutas y su cantidad de puntos. El filtro por chofer es opcional. |
+| GET    | `/panel/coordinates?userId={userId}&routeId={routeId}` | Bearer | Lista los puntos de un recorrido registrado. |
 | GET    | `/health`      | —                | Estado de la API y de la base de datos.                              |
 | GET    | `/swagger`     | —                | Swagger UI generado con NSwag (`/swagger/v1/swagger.json`).          |
 
@@ -54,7 +60,7 @@ almacenamiento persistente.
 
 ### Usuarios e inicio de sesión
 
-`POST /users` y `POST /auth/login` reciben el mismo cuerpo JSON.
+`POST /auth/login` recibe el nombre de usuario y la contraseña.
 
 ```json
 {
@@ -62,6 +68,8 @@ almacenamiento persistente.
   "password": "ejemplo-de-clave-larga"
 }
 ```
+
+`POST /users` y `POST /panel/users` requieren además un campo `role` con el rol de la cuenta.
 
 - El perfil contiene `id` (UUID), `username` y `roles`. La contraseña se almacena como hash mediante ASP.NET Core Identity.
 - El nombre de usuario admite de 3 a 64 caracteres entre letras de la A a la Z, números, puntos, guiones y guiones bajos.
@@ -75,23 +83,29 @@ almacenamiento persistente.
 
 ### Roles de usuario
 
-`POST /users/{id}/roles` recibe uno o más roles por nombre.
+Cada cuenta nueva tiene un rol. `POST /users/{id}/roles` permite asignar un rol a una cuenta anterior que todavía no lo tiene.
 
 ```json
 {
-  "roles": ["OFICINA", "CHOFER"]
+  "roles": ["CHOFER"]
 }
 ```
 
-Los roles se almacenan como `ADMINISTRADOR = 0`, `OFICINA = 1` y `CHOFER = 2`.
-Los usuarios nuevos y los existentes empiezan con `roles: []`. Asignar roles conserva los anteriores y repetir una
-asignación devuelve `204` sin duplicarla. Si el usuario no existe, devuelve `404`. El CRUD y `GET /auth/me`
-devuelven los roles vigentes. Los permisos de acceso siguen definidos por la autenticación de cada endpoint.
+Los roles se almacenan como `ADMINISTRADOR = 0`, `OFICINA = 1` y `CHOFER = 2`. Repetir el rol actual devuelve
+`204`. Si ya hay otro rol, devuelve `409`. Para cambiarlo, el administrador usa `PUT /panel/users/{id}/role`
+con `{"role":"OFICINA"}`. Cambiar el rol o la contraseña invalida las sesiones anteriores de la cuenta.
+
+El panel admite únicamente cuentas con rol `ADMINISTRADOR` u `OFICINA`. La migración conserva en
+`LegacyMultipleUserRoles` las asignaciones anteriores de cuentas con varios roles y deja activo el de menor
+privilegio. Las cuentas anteriores sin rol necesitan una asignación antes de acceder al panel o registrar GPS.
+
+El listado de rutas también incluye recorridos que tengan posiciones y todavía no tengan estado. El historial
+queda disponible en el panel cuando cambia el rol de una cuenta.
 
 ### Reglas de negocio
 
 - Las rutas y las coordenadas identifican al chofer mediante `userId`, el UUID devuelto por `POST /users`.
-  Asigná el rol `CHOFER` con `POST /users/{id}/roles` antes de usar ese identificador. Los tres endpoints GPS
+  Creá la cuenta con rol `CHOFER` antes de usar ese identificador. Los tres endpoints GPS
   devuelven `400` si el usuario no existe o no tiene ese rol.
 - Cada PUT de coordenadas agrega una posición al historial de `routeId`, un texto obligatorio de hasta 100 caracteres.
 - **Idempotencia del PUT**: la combinación `userId` + `routeId` + `createdAt` es única. Reenviar la

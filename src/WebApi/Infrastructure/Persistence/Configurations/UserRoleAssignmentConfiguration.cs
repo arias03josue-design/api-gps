@@ -11,6 +11,7 @@ internal sealed class UserRoleAssignmentConfiguration : IEntityTypeConfiguration
         builder.ToTable("UserRoles", table =>
             table.HasCheckConstraint("CK_UserRoles_Role", "Role IN (0, 1, 2)"));
         builder.HasKey(assignment => new { assignment.UserId, assignment.Role });
+        builder.HasIndex(assignment => assignment.UserId).IsUnique();
         builder.HasOne<UserAccount>()
             .WithMany(user => user.RoleAssignments)
             .HasForeignKey(assignment => assignment.UserId)
