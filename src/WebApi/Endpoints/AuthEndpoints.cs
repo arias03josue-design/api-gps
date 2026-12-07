@@ -19,6 +19,7 @@ internal static class AuthEndpoints
     public const string LoginRateLimit = "login";
     private const string UserVersionClaim = "user_version";
     private const string DriverSessionPurpose = "api-gps.driver-session.v1";
+    private const string OfficeSessionPurpose = "api-gps.office-session.v1";
 
     public static IEndpointRouteBuilder MapAuthEndpoints(this IEndpointRouteBuilder app)
     {
@@ -32,12 +33,23 @@ internal static class AuthEndpoints
             .ProducesProblem(StatusCodes.Status429TooManyRequests);
 
         var driverSessions = auth.MapGroup("/driver");
-        driverSessions.MapPost("/login", LoginDriverAsync)
+        driverSessions.MapPost("/login", LoginMobileAsync)
             .WithName("LoginDriver")
             .AllowAnonymous()
             .RequireRateLimiting(LoginRateLimit);
-        driverSessions.MapPost("/refresh", RefreshDriverAsync)
+        driverSessions.MapPost("/refresh", RefreshMobileAsync)
             .WithName("RefreshDriver")
+            .AllowAnonymous()
+            .RequireRateLimiting(LoginRateLimit);
+
+        auth.MapPost("/mobile/login", LoginMobileAsync)
+            .WithName("LoginMobile")
+            .WithMetadata(new AllowOfficeLogin())
+            .AllowAnonymous()
+            .RequireRateLimiting(LoginRateLimit);
+        auth.MapPost("/office/refresh", RefreshMobileAsync)
+            .WithName("RefreshOffice")
+            .WithMetadata(new OfficeRenewal())
             .AllowAnonymous()
             .RequireRateLimiting(LoginRateLimit);
 
@@ -65,7 +77,7 @@ internal static class AuthEndpoints
             : TypedResults.Ok(IssueAccessToken(session, bearerOptions.Get(Scheme), timeProvider));
     }
 
-    private static async Task<IResult> LoginDriverAsync(UserCredentialsRequest request, UserService users,
+    private static async Task<IResult> LoginMobileAsync(UserCredentialsRequest request, UserService users,
         IDataProtectionProvider protection, IOptionsMonitor<BearerTokenOptions> bearerOptions,
         TimeProvider timeProvider, HttpContext context, CancellationToken cancellationToken)
     {
@@ -75,24 +87,32 @@ internal static class AuthEndpoints
 
         var user = await users.GetSessionUserAsync(session, cancellationToken);
         if (user is null) return InvalidCredentials();
-        if (user.Roles is not [UserRole.CHOFER]) return PanelEndpoints.Forbidden();
+        var officeAllowed = context.GetEndpoint()?.Metadata.GetMetadata<AllowOfficeLogin>() is not null;
+        if (user.Roles is not [UserRole.CHOFER] && !(officeAllowed && user.Roles is [UserRole.OFICINA]))
+            return PanelEndpoints.Forbidden();
 
-        var renewal = protection.CreateProtector(DriverSessionPurpose).Protect($"{session.UserId:N}:{session.Version:N}");
+        var role = user.Roles[0];
+        var purpose = role == UserRole.OFICINA ? OfficeSessionPurpose : DriverSessionPurpose;
+        var renewal = protection.CreateProtector(purpose).Protect($"{session.UserId:N}:{session.Version:N}");
         var access = IssueAccessToken(session, bearerOptions.Get(Scheme), timeProvider);
-        return TypedResults.Ok(new DriverSessionResponse(user.Id, access.AccessToken, access.ExpiresIn, renewal));
+        return TypedResults.Ok(new MobileSessionResponse(user.Id, role, access.AccessToken, access.ExpiresIn, renewal,
+            role == UserRole.CHOFER ? SmsKey(session) : null));
     }
 
-    private static async Task<IResult> RefreshDriverAsync(DriverRefreshRequest request, UserService users,
+    private static async Task<IResult> RefreshMobileAsync(MobileRefreshRequest request, UserService users,
         IDataProtectionProvider protection, IOptionsMonitor<BearerTokenOptions> bearerOptions,
         TimeProvider timeProvider, HttpContext context, CancellationToken cancellationToken)
     {
         context.Response.Headers.CacheControl = "no-store";
         if (request.RenewalCredential is not { Length: > 0 and <= 1024 } renewal) return InvalidCredentials();
 
+        var office = context.GetEndpoint()?.Metadata.GetMetadata<OfficeRenewal>() is not null;
+        var role = office ? UserRole.OFICINA : UserRole.CHOFER;
+        var purpose = office ? OfficeSessionPurpose : DriverSessionPurpose;
         string[] parts;
         try
         {
-            parts = protection.CreateProtector(DriverSessionPurpose).Unprotect(renewal).Split(':');
+            parts = protection.CreateProtector(purpose).Unprotect(renewal).Split(':');
         }
         catch (CryptographicException)
         {
@@ -107,9 +127,11 @@ internal static class AuthEndpoints
 
         var session = new UserSession(userId, version);
         var user = await users.GetSessionUserAsync(session, cancellationToken);
-        return user?.Roles is [UserRole.CHOFER]
-            ? TypedResults.Ok(IssueAccessToken(session, bearerOptions.Get(Scheme), timeProvider))
-            : InvalidCredentials();
+        if (user?.Roles is not [var assigned] || assigned != role) return InvalidCredentials();
+
+        var access = IssueAccessToken(session, bearerOptions.Get(Scheme), timeProvider);
+        return TypedResults.Ok(new MobileAccessResponse(access.TokenType, access.AccessToken, access.ExpiresIn,
+            office ? null : SmsKey(session)));
     }
 
     private static Task<UserSession?> AuthenticateAsync(UserCredentialsRequest request, UserService users,
@@ -160,8 +182,15 @@ internal static class AuthEndpoints
             ? new UserSession(userId, version)
             : null;
 
-    private sealed record DriverRefreshRequest(string? RenewalCredential);
-    private sealed record DriverSessionResponse(Guid DriverId, string AccessToken, long ExpiresIn, string RenewalCredential);
+    private static string SmsKey(UserSession session) =>
+        Convert.ToBase64String(OfficeSmsEndpoints.DriverSigningKey(session.UserId, session.Version));
+
+    private sealed record AllowOfficeLogin;
+    private sealed record OfficeRenewal;
+    private sealed record MobileRefreshRequest(string? RenewalCredential);
+    private sealed record MobileSessionResponse(Guid DriverId, UserRole Role, string AccessToken, long ExpiresIn,
+        string RenewalCredential, string? SmsKey);
+    private sealed record MobileAccessResponse(string TokenType, string AccessToken, long ExpiresIn, string? SmsKey);
 
     private static ProblemHttpResult InvalidCredentials() =>
         TypedResults.Problem(statusCode: StatusCodes.Status401Unauthorized, title: "Credenciales inválidas");

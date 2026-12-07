@@ -94,10 +94,10 @@ internal static class DriverEndpoints
         return Results.Ok();
     }
 
-    private static DriverCoordinate ToCoordinate(UpsertCoordinateRequest request, TimeProvider time) =>
+    internal static DriverCoordinate ToCoordinate(UpsertCoordinateRequest request, TimeProvider time) =>
         DriverCoordinate.Create(request.UserId, request.RouteId, request.Coordinate, request.CreatedAt, time.GetUtcNow());
 
-    private static async Task SaveCoordinateAsync(ICoordinateRepository coordinates, DriverCoordinate point,
+    internal static async Task SaveCoordinateAsync(ICoordinateRepository coordinates, DriverCoordinate point,
         CancellationToken cancellationToken)
     {
         if (!await coordinates.UpsertAsync(point, cancellationToken))

@@ -48,5 +48,6 @@ app.MapAuthEndpoints();
 app.MapMessageSettingsEndpoints();
 app.MapPanelEndpoints();
 app.MapDriverEndpoints();
+app.MapOfficeSmsEndpoints();
 
 await app.RunAsync();
