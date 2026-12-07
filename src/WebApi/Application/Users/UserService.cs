@@ -25,8 +25,8 @@ internal sealed class UserService(IUserRepository repository, IPasswordHasher<Us
         return (result, new UserProfile(user.Id, user.Username, [role]));
     }
 
-    public async Task<UserWriteResult> UpdateAsync(
-        Guid id, string username, string? password, CancellationToken cancellationToken)
+    public async Task<UserWriteResult> ChangePasswordAsync(
+        Guid id, string password, CancellationToken cancellationToken)
     {
         var user = await repository.FindAsync(id, cancellationToken);
         if (user is null)
@@ -34,16 +34,12 @@ internal sealed class UserService(IUserRepository repository, IPasswordHasher<Us
             return UserWriteResult.NotFound;
         }
 
-        var passwordHash = password is null ? user.PasswordHash : passwordHasher.HashPassword(user, password);
-        user.Update(username, passwordHash);
+        user.Update(user.Username, passwordHasher.HashPassword(user, password));
         return await repository.SaveAsync(cancellationToken);
     }
 
-    public Task<UserWriteResult> DeleteAsync(Guid id, CancellationToken cancellationToken) =>
-        repository.DeleteAsync(id, cancellationToken);
-
-    public Task<UserWriteResult> SetRoleAsync(Guid id, UserRole role, bool replace, CancellationToken cancellationToken) =>
-        repository.SetRoleAsync(id, role, replace, cancellationToken);
+    public Task<UserWriteResult> SetRoleAsync(Guid id, UserRole role, CancellationToken cancellationToken) =>
+        repository.SetRoleAsync(id, role, cancellationToken);
 
     public async Task<UserSession?> AuthenticateAsync(
         string username, string password, CancellationToken cancellationToken)

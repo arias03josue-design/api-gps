@@ -17,6 +17,10 @@ internal sealed class CoordinateRepository(GpsDbContext dbContext) : ICoordinate
              FROM "Users" AS users
              JOIN "UserRoles" AS roles ON roles."UserId" = users."Id"
              WHERE users."Id" = {coordinate.UserId} AND roles."Role" = {(int)UserRole.CHOFER}
+               AND EXISTS (
+                   SELECT 1 FROM "Routes" AS routes
+                   WHERE routes."UserId" = users."Id" AND routes."RouteId" = {coordinate.RouteId}
+               )
              ON CONFLICT ("UserId", "RouteId", "CreatedAt") DO UPDATE SET
                  "Coordinate" = excluded."Coordinate",
                  "ReceivedAt" = excluded."ReceivedAt";

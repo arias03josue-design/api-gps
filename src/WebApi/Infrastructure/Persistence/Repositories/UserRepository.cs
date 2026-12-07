@@ -55,28 +55,7 @@ internal sealed class UserRepository(GpsDbContext dbContext) : IUserRepository
         }
     }
 
-    public async Task<UserWriteResult> DeleteAsync(Guid id, CancellationToken cancellationToken)
-    {
-        var deleted = await dbContext.Users
-            .Where(user => user.Id == id &&
-                !dbContext.Routes.Any(route => route.UserId == user.Id) &&
-                !dbContext.Coordinates.Any(coordinate => coordinate.UserId == user.Id))
-            .ExecuteDeleteAsync(cancellationToken);
-        if (deleted > 0)
-        {
-            return UserWriteResult.Saved;
-        }
-
-        return await dbContext.Users.AnyAsync(user => user.Id == id, cancellationToken)
-            ? UserWriteResult.HasGpsHistory
-            : UserWriteResult.NotFound;
-    }
-
-    public Task<bool> HasRoleAsync(Guid id, UserRole role, CancellationToken cancellationToken) =>
-        dbContext.Users.AnyAsync(user => user.Id == id &&
-            user.RoleAssignments.Any(assignment => assignment.Role == role), cancellationToken);
-
-    public async Task<UserWriteResult> SetRoleAsync(Guid id, UserRole role, bool replace, CancellationToken cancellationToken)
+    public async Task<UserWriteResult> SetRoleAsync(Guid id, UserRole role, CancellationToken cancellationToken)
     {
         await using var transaction = dbContext.Database.CurrentTransaction is null
             ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
@@ -84,7 +63,6 @@ internal sealed class UserRepository(GpsDbContext dbContext) : IUserRepository
         var profile = await GetProfileAsync(id, version: null, cancellationToken);
         if (profile is null) return UserWriteResult.NotFound;
         if (profile.Roles.Contains(role)) return UserWriteResult.Saved;
-        if (!replace && profile.Roles.Length > 0) return UserWriteResult.RoleAlreadyAssigned;
 
         await dbContext.Database.ExecuteSqlAsync(
             $"""

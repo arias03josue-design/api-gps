@@ -30,6 +30,11 @@ internal sealed class GlobalExceptionHandler(
                 Title = "Regla de negocio no cumplida",
                 Detail = domainException.Message,
             },
+            ConflictException conflict => new ProblemDetails
+            {
+                Status = StatusCodes.Status409Conflict,
+                Title = conflict.Message,
+            },
             BadHttpRequestException badRequestException => new ProblemDetails
             {
                 Status = badRequestException.StatusCode,
@@ -64,7 +69,7 @@ internal sealed class GlobalExceptionHandler(
     /// <summary>
     /// Agrupa los errores por propiedad usando camelCase, igual que los nombres del JSON.
     /// </summary>
-    private static Dictionary<string, string[]> ToErrorDictionary(IEnumerable<ValidationFailure> errors) =>
+    internal static Dictionary<string, string[]> ToErrorDictionary(IEnumerable<ValidationFailure> errors) =>
         errors
             .GroupBy(error => JsonNamingPolicy.CamelCase.ConvertName(error.Member ?? string.Empty))
             .ToDictionary(group => group.Key, group => group.Select(error => error.Message).ToArray());

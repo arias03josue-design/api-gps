@@ -10,12 +10,20 @@ namespace WebApi.Application.Routes.Commands.UpsertRoute;
 /// </summary>
 internal sealed class UpsertRouteCommandValidator : ICommandValidator<UpsertRouteCommand>
 {
-    public Task<Validity> ValidateAsync(UpsertRouteCommand command, CancellationToken cancellationToken)
+    public Task<Validity> ValidateAsync(UpsertRouteCommand command, CancellationToken cancellationToken) =>
+        Task.FromResult(Validity.Invalid(GetErrors(command)));
+
+    public static List<ValidationFailure> GetErrors(UpsertRouteCommand command)
     {
         var errors = new List<ValidationFailure>();
 
         CommonValidationRules.ValidateRouteId(errors, command.RouteId);
         CommonValidationRules.ValidateUserId(errors, command.UserId);
+
+        if (command.VehicleId == Guid.Empty || (command.Status == RouteStatus.Activo && command.VehicleId is null))
+        {
+            errors.Add(new("Elegí un vehículo válido para la ruta.", nameof(command.VehicleId)));
+        }
 
         if (!Enum.IsDefined(command.Status))
         {
@@ -24,6 +32,6 @@ internal sealed class UpsertRouteCommandValidator : ICommandValidator<UpsertRout
                 nameof(command.Status)));
         }
 
-        return Task.FromResult(Validity.Invalid(errors));
+        return errors;
     }
 }

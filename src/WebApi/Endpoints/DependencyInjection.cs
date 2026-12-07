@@ -107,8 +107,6 @@ internal static class DependencyInjection
 
             settings.SchemaSettings.SchemaProcessors.Add(new RequireNonNullablePropertiesSchemaProcessor());
 
-            // userId y routeId son obligatorios en el GET. Se reciben como nullable para validarlos
-            // en la capa de aplicación cuando están ausentes.
             settings.RequireParametersWithoutDefault = true;
         });
 

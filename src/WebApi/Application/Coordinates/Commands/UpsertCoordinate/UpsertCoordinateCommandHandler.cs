@@ -1,6 +1,6 @@
 using LiteBus.Commands.Abstractions;
 using WebApi.Application.Abstractions.Persistence;
-using WebApi.Application.Abstractions.Validation;
+using WebApi.Domain.Common;
 using WebApi.Domain.Coordinates;
 
 namespace WebApi.Application.Coordinates.Commands.UpsertCoordinate;
@@ -19,6 +19,9 @@ internal sealed class UpsertCoordinateCommandHandler(
             command.CreatedAt,
             receivedAt: timeProvider.GetUtcNow());
 
-        CommonValidationRules.EnsureDriver(await repository.UpsertAsync(coordinate, cancellationToken));
+        if (!await repository.UpsertAsync(coordinate, cancellationToken))
+        {
+            throw new DomainException("El userId debe corresponder a un chofer con esa ruta registrada.");
+        }
     }
 }

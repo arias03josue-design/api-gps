@@ -1,5 +1,4 @@
 using LiteBus.Messaging.Abstractions;
-using WebApi.Domain.Common;
 using WebApi.Domain.Coordinates;
 
 namespace WebApi.Application.Abstractions.Validation;
@@ -15,14 +14,6 @@ internal static class CommonValidationRules
         if (userId == Guid.Empty)
         {
             errors.Add(new("El identificador del chofer (userId) es obligatorio.", nameof(DriverCoordinate.UserId)));
-        }
-    }
-
-    public static void EnsureDriver(bool isDriver)
-    {
-        if (!isDriver)
-        {
-            throw new DomainException("El userId debe corresponder a un usuario con el rol CHOFER.");
         }
     }
 

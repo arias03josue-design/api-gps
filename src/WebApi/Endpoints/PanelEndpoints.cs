@@ -1,10 +1,13 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using WebApi.Application.Abstractions.Persistence;
+using WebApi.Application.Routes;
+using WebApi.Application.Routes.Commands.UpsertRoute;
 using WebApi.Application.Users;
 using WebApi.Domain.Coordinates;
 using WebApi.Domain.Users;
 using WebApi.Endpoints.Contracts;
+using WebApi.Endpoints.ErrorHandling;
 using WebApi.Endpoints.Mapping;
 using WebApi.Infrastructure.Persistence;
 
@@ -52,13 +55,18 @@ internal static class PanelEndpoints
         panel.MapPut("/users/{id:guid}/password", ChangePasswordAsync);
         panel.MapPut("/users/{id:guid}/role", SetRoleAsync);
         panel.MapGet("/routes", ListRoutesAsync);
+        panel.MapPut("/routes", UpsertRouteAsync)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status409Conflict);
         panel.MapGet("/coordinates", ListCoordinatesAsync);
+        panel.MapVehicleEndpoints();
         return app;
     }
 
     private static UserProfile Actor(HttpContext http) => (UserProfile)http.Items[PanelActor]!;
-    private static bool IsAdmin(HttpContext http) => Actor(http).Roles[0] == UserRole.ADMINISTRADOR;
-    private static IResult Forbidden() => Results.Problem(statusCode: 403, title: "Tu rol no permite esta operación");
+    internal static bool IsAdmin(HttpContext http) => Actor(http).Roles[0] == UserRole.ADMINISTRADOR;
+    internal static IResult Forbidden() => Results.Problem(statusCode: 403, title: "Tu rol no permite esta operación");
 
     private static async Task<IResult> ListUsersAsync(HttpContext http, UserService users, CancellationToken cancellationToken)
     {
@@ -88,7 +96,7 @@ internal static class PanelEndpoints
 
         var errors = UserInputValidation.Validate(target.Username, input.Password, passwordRequired: true);
         if (errors.Count > 0) return Results.ValidationProblem(errors);
-        var result = await users.UpdateAsync(id, target.Username, input.Password, cancellationToken);
+        var result = await users.ChangePasswordAsync(id, input.Password!, cancellationToken);
         return result == UserWriteResult.Saved ? Results.NoContent() : UserEndpoints.WriteProblem(result);
     }
 
@@ -106,26 +114,45 @@ internal static class PanelEndpoints
             return Results.Problem(statusCode: 409, title: "Debe quedar al menos una cuenta administradora");
         }
 
-        var result = await users.SetRoleAsync(id, role, replace: true, cancellationToken);
+        var result = await users.SetRoleAsync(id, role, cancellationToken);
         return result == UserWriteResult.Saved ? Results.NoContent() : UserEndpoints.WriteProblem(result);
     }
 
-    private static async Task<IResult> ListRoutesAsync(Guid? userId, GpsDbContext db, CancellationToken cancellationToken)
+    private static async Task<IResult> UpsertRouteAsync(
+        UpsertRouteRequest request, RouteService routes, CancellationToken cancellationToken)
+    {
+        var command = request.ToCommand();
+        var errors = UpsertRouteCommandValidator.GetErrors(command);
+        if (errors.Count > 0)
+        {
+            return Results.ValidationProblem(GlobalExceptionHandler.ToErrorDictionary(errors));
+        }
+
+        await routes.UpsertAsync(command, cancellationToken);
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> ListRoutesAsync(
+        GpsDbContext db, CancellationToken cancellationToken, Guid? userId = null, string? routeId = null)
     {
         var routes = await db.Database.SqlQuery<PanelRoute>(
             $"""
              WITH activity AS (
-                 SELECT "UserId", "RouteId", "Status", "UpdatedAt" AS "ActivityAt", 0 AS "Points"
+                 SELECT "UserId", "RouteId", "UpdatedAt" AS "ActivityAt", 0 AS "Points"
                  FROM "Routes" WHERE {userId} IS NULL OR "UserId" = {userId}
                  UNION ALL
-                 SELECT "UserId", "RouteId", NULL, MAX("CreatedAt"), COUNT(*)
+                 SELECT "UserId", "RouteId", MAX("CreatedAt"), COUNT(*)
                  FROM "Coordinates" WHERE {userId} IS NULL OR "UserId" = {userId}
                  GROUP BY "UserId", "RouteId"
              )
-             SELECT activity."UserId", users."Username", activity."RouteId", MAX(activity."Status") AS "Status",
+             SELECT activity."UserId", users."Username", activity."RouteId", routes."VehicleId", vehicles."Chapa",
+                    CASE WHEN routes."Status" = 'Completado' THEN 'Finalizada' ELSE 'En progreso' END AS "Status",
                     MAX(activity."ActivityAt") AS "UpdatedAt", SUM(activity."Points") AS "PointCount"
              FROM activity JOIN "Users" AS users ON users."Id" = activity."UserId"
-             GROUP BY activity."UserId", users."Username", activity."RouteId"
+             LEFT JOIN "Routes" AS routes ON routes."UserId" = activity."UserId" AND routes."RouteId" = activity."RouteId"
+             LEFT JOIN "Vehicles" AS vehicles ON vehicles."Id" = routes."VehicleId"
+             WHERE {routeId} IS NULL OR activity."RouteId" = {routeId}
+             GROUP BY activity."UserId", users."Username", activity."RouteId", routes."VehicleId", routes."Status", vehicles."Chapa"
              ORDER BY "UpdatedAt" DESC, users."Username", activity."RouteId"
              """).ToListAsync(cancellationToken);
         return Results.Ok(routes);
@@ -144,5 +171,6 @@ internal static class PanelEndpoints
 
     private sealed record PanelPassword(string? Password);
     private sealed record PanelRole(UserRole? Role);
-    private sealed record PanelRoute(Guid UserId, string Username, string RouteId, string? Status, DateTimeOffset UpdatedAt, long PointCount);
+    private sealed record PanelRoute(Guid UserId, string Username, string RouteId, Guid? VehicleId, string? Chapa,
+        string Status, DateTimeOffset UpdatedAt, long PointCount);
 }

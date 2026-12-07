@@ -1,6 +1,7 @@
 using WebApi.Domain.Coordinates;
 using WebApi.Domain.Routes;
 using WebApi.Domain.Users;
+using WebApi.Domain.Vehicles;
 using WebApi.Infrastructure.Persistence.Converters;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,6 +13,7 @@ public sealed class GpsDbContext(DbContextOptions<GpsDbContext> options) : DbCon
 
     public DbSet<DriverRoute> Routes => Set<DriverRoute>();
     internal DbSet<UserAccount> Users => Set<UserAccount>();
+    internal DbSet<Vehicle> Vehicles => Set<Vehicle>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(GpsDbContext).Assembly);

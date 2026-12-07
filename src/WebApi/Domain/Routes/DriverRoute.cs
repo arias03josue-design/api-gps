@@ -16,11 +16,12 @@ public sealed class DriverRoute
     {
     }
 
-    private DriverRoute(Guid userId, string routeId, RouteStatus status, DateTimeOffset updatedAt)
+    private DriverRoute(Guid userId, string routeId, RouteStatus status, Guid? vehicleId, DateTimeOffset updatedAt)
     {
         UserId = userId;
         RouteId = routeId;
         Status = status;
+        VehicleId = vehicleId;
         UpdatedAt = updatedAt;
     }
 
@@ -33,6 +34,7 @@ public sealed class DriverRoute
     public string RouteId { get; private set; } = string.Empty;
 
     public RouteStatus Status { get; private set; }
+    public Guid? VehicleId { get; private set; }
 
     /// <summary>Instante (en UTC) en que el servidor recibió el estado por última vez.</summary>
     public DateTimeOffset UpdatedAt { get; private set; }
@@ -41,7 +43,7 @@ public sealed class DriverRoute
     /// Crea una ruta válida. Los textos se recortan y la fecha se normaliza a UTC.
     /// </summary>
     /// <exception cref="DomainException">Si algún dato viola las reglas del dominio.</exception>
-    public static DriverRoute Create(Guid userId, string routeId, RouteStatus status, DateTimeOffset updatedAt)
+    public static DriverRoute Create(Guid userId, string routeId, RouteStatus status, Guid? vehicleId, DateTimeOffset updatedAt)
     {
         if (userId == Guid.Empty)
         {
@@ -55,6 +57,23 @@ public sealed class DriverRoute
             throw new DomainException($"El estado de la ruta no es válido. Valores posibles: {string.Join(", ", Enum.GetNames<RouteStatus>())}.");
         }
 
-        return new DriverRoute(userId, normalizedRouteId, status, updatedAt.ToUniversalTime());
+        if (status == RouteStatus.Activo && (vehicleId is null || vehicleId == Guid.Empty))
+        {
+            throw new DomainException("El identificador del vehículo (vehicleId) es obligatorio para iniciar una ruta.");
+        }
+
+        return new DriverRoute(userId, normalizedRouteId, status, vehicleId, updatedAt.ToUniversalTime());
+    }
+
+    internal void AssignVehicle(Guid vehicleId, DateTimeOffset updatedAt)
+    {
+        VehicleId = vehicleId;
+        UpdatedAt = updatedAt;
+    }
+
+    internal void Complete(DateTimeOffset updatedAt)
+    {
+        Status = RouteStatus.Completado;
+        UpdatedAt = updatedAt;
     }
 }

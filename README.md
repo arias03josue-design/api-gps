@@ -9,22 +9,21 @@ almacenamiento persistente.
 | Método | Ruta           | Autenticación    | Descripción                                                          |
 |--------|----------------|------------------|----------------------------------------------------------------------|
 | PUT    | `/coordinate`  | Header `ApiKey`  | Registra una posición del chofer en una ruta. Responde `200 OK` sin cuerpo. |
-| GET    | `/coordinate?userId={userId}&routeId={routeId}` | Header `ApiKey` | Lista las posiciones de la ruta del chofer de la más antigua a la más reciente. |
 | PUT    | `/route`       | Header `ApiKey`  | Registra el estado (`Activo` o `Completado`) de una ruta del chofer. Responde `200 OK` sin cuerpo. |
-| POST   | `/users`       | Header `ApiKey`  | Crea un usuario y devuelve su perfil con `201 Created`. |
-| GET    | `/users`       | Header `ApiKey`  | Lista los perfiles de usuario por nombre. |
-| GET    | `/users/{id}`  | Header `ApiKey`  | Obtiene el perfil de un usuario. |
-| PUT    | `/users/{id}`  | Header `ApiKey`  | Actualiza el nombre de usuario y, opcionalmente, la contraseña. Responde `204 No Content`. |
-| DELETE | `/users/{id}`  | Header `ApiKey`  | Elimina al usuario con `204 No Content`. Si el usuario tiene historial GPS, responde `409 Conflict`. |
-| POST   | `/users/{id}/roles` | Header `ApiKey` | Asigna el rol inicial de una cuenta existente. Responde `204 No Content`. |
+| POST   | `/users`       | Header `ApiKey`  | Crea una cuenta con su rol y permite inicializar el primer administrador. Devuelve el perfil con `201 Created`. |
 | POST   | `/auth/login`  | Usuario y contraseña | Emite un token Bearer válido durante una hora. |
 | GET    | `/auth/me`     | Header `Authorization: Bearer <token>` | Devuelve el perfil del usuario autenticado. |
 | GET    | `/panel/users` | Bearer | El administrador ve todas las cuentas. Oficina ve las cuentas de choferes. |
 | POST   | `/panel/users` | Bearer de administrador | Crea una cuenta con un rol. |
 | PUT    | `/panel/users/{id}/password` | Bearer | Cambia la contraseña. Oficina solo puede cambiar la de un chofer. |
 | PUT    | `/panel/users/{id}/role` | Bearer de administrador | Asigna o reemplaza el rol de una cuenta. |
-| GET    | `/panel/routes?userId={userId}` | Bearer | Lista las rutas y su cantidad de puntos. El filtro por chofer es opcional. |
+| GET    | `/panel/routes` | Bearer | Lista rutas con chofer, vehículo, estado y cantidad de puntos. Los filtros `userId` y `routeId` son opcionales. |
+| PUT    | `/panel/routes` | Bearer | Inicia o finaliza una ruta desde el visor. Responde `204 No Content`. |
 | GET    | `/panel/coordinates?userId={userId}&routeId={routeId}` | Bearer | Lista los puntos de un recorrido registrado. |
+| GET    | `/panel/vehicles`, `/panel/vehicles/{id}` | Bearer | Lista vehículos o consulta uno por UUID. |
+| POST   | `/panel/vehicles` | Bearer de administrador | Registra un vehículo y devuelve su perfil con `201 Created`. |
+| PUT    | `/panel/vehicles/{id}` | Bearer de administrador | Actualiza los datos de un vehículo. |
+| DELETE | `/panel/vehicles/{id}` | Bearer de administrador | Elimina un vehículo sin historial de rutas. |
 | GET    | `/health`      | —                | Estado de la API y de la base de datos.                              |
 | GET    | `/swagger`     | —                | Swagger UI generado con NSwag (`/swagger/v1/swagger.json`).          |
 
@@ -39,7 +38,7 @@ almacenamiento persistente.
 }
 ```
 
-**GET /coordinate?userId=583427b1-5c2a-4e96-a9e5-d7ad66bc12d5&routeId=ruta-001**
+**GET /panel/coordinates?userId=583427b1-5c2a-4e96-a9e5-d7ad66bc12d5&routeId=ruta-001**
 
 ```json
 [
@@ -54,6 +53,7 @@ almacenamiento persistente.
 {
   "routeId": "ruta-001",
   "userId": "583427b1-5c2a-4e96-a9e5-d7ad66bc12d5",
+  "vehicleId": "99472b34-185c-410a-9e63-8618512212a1",
   "status": "Activo"
 }
 ```
@@ -69,13 +69,14 @@ almacenamiento persistente.
 }
 ```
 
-`POST /users` y `POST /panel/users` requieren además un campo `role` con el rol de la cuenta.
+`POST /users` y `POST /panel/users` requieren además el campo `role`. Usá `POST /users` con
+`role: "ADMINISTRADOR"` y la clave de servicio para inicializar el primer administrador del visor.
 
 - El perfil contiene `id` (UUID), `username` y `roles`. La contraseña se almacena como hash mediante ASP.NET Core Identity.
 - El nombre de usuario admite de 3 a 64 caracteres entre letras de la A a la Z, números, puntos, guiones y guiones bajos.
   La búsqueda y la unicidad ignoran las mayúsculas. Si el nombre está ocupado, el CRUD devuelve `409 Conflict`.
-- La contraseña admite de 12 a 128 caracteres y conserva los espacios. En `PUT /users/{id}`, enviá `username` y omití
-  `password` para conservar la contraseña actual. La actualización y la eliminación invalidan los tokens ya emitidos.
+- La contraseña admite de 12 a 128 caracteres y conserva los espacios. Para cambiarla, enviá `password`
+  a `PUT /panel/users/{id}/password`. El cambio invalida los tokens ya emitidos.
 - El login devuelve `tokenType`, `accessToken` y `expiresIn` (en segundos). Enviá `Authorization: Bearer <accessToken>`
   al consultar `GET /auth/me`. Volvé a iniciar sesión cuando venza el token.
 - El login responde `401` ante credenciales inválidas y limita los intentos a 60 solicitudes por minuto por instancia.
@@ -83,43 +84,57 @@ almacenamiento persistente.
 
 ### Roles de usuario
 
-Cada cuenta nueva tiene un rol. `POST /users/{id}/roles` permite asignar un rol a una cuenta anterior que todavía no lo tiene.
+Cada cuenta admite un rol. Un administrador puede asignarlo o reemplazarlo con `PUT /panel/users/{id}/role`.
 
 ```json
 {
-  "roles": ["CHOFER"]
+  "role": "CHOFER"
 }
 ```
 
 Los roles se almacenan como `ADMINISTRADOR = 0`, `OFICINA = 1` y `CHOFER = 2`. Repetir el rol actual devuelve
-`204`. Si ya hay otro rol, devuelve `409`. Para cambiarlo, el administrador usa `PUT /panel/users/{id}/role`
-con `{"role":"OFICINA"}`. Cambiar el rol o la contraseña invalida las sesiones anteriores de la cuenta.
+`204`. Cambiar el rol invalida las sesiones anteriores de la cuenta.
 
 El panel admite únicamente cuentas con rol `ADMINISTRADOR` u `OFICINA`. La migración conserva en
 `LegacyMultipleUserRoles` las asignaciones anteriores de cuentas con varios roles y deja activo el de menor
 privilegio. Las cuentas anteriores sin rol necesitan una asignación antes de acceder al panel o registrar GPS.
 
-El listado de rutas también incluye recorridos que tengan posiciones y todavía no tengan estado. El historial
-queda disponible en el panel cuando cambia el rol de una cuenta.
+### Vehículos
+
+En el visor, la sección **Vehículos** permite al administrador añadir, editar y eliminar vehículos. Oficina puede consultarlos.
+`POST /panel/vehicles` y `PUT /panel/vehicles/{id}` reciben los siguientes campos.
+
+```json
+{
+  "marca": "Toyota",
+  "modelo": "Hilux",
+  "año": 2024,
+  "chapa": "AB123CD"
+}
+```
+
+Al crear un vehículo, la API genera el `id`. La chapa es única e ignora mayúsculas, guiones y espacios.
+Eliminar un vehículo con rutas registradas devuelve `409` para preservar su historial.
 
 ### Reglas de negocio
 
-- Las rutas y las coordenadas identifican al chofer mediante `userId`, el UUID devuelto por `POST /users`.
-  Creá la cuenta con rol `CHOFER` antes de usar ese identificador. Los tres endpoints GPS
-  devuelven `400` si el usuario no existe o no tiene ese rol.
+- Para iniciar una ruta, enviá `status: "Activo"`, `routeId`, el `userId` de un usuario con rol
+  `CHOFER` y el `vehicleId` de un vehículo registrado. Si el vehículo tiene otra ruta en progreso,
+  la API devuelve `409`. El visor permite seleccionar ambos al iniciar la ruta.
+- Para finalizarla, enviá `status: "Completado"` con los mismos `userId` y `routeId`. El vehículo queda
+  disponible. Repetir la misma operación devuelve el mismo código de éxito.
+- El panel muestra **En progreso** para los recorridos abiertos y **Finalizada** para los cerrados.
+  El historial conserva los recorridos anteriores, incluidos los que solo tenían posiciones o quedaron sin vehículo.
+- `PUT /coordinate` requiere una ruta registrada para el chofer. Las posiciones recibidas con demora
+  pueden agregarse al historial después de finalizarla.
 - Cada PUT de coordenadas agrega una posición al historial de `routeId`, un texto obligatorio de hasta 100 caracteres.
 - **Idempotencia del PUT**: la combinación `userId` + `routeId` + `createdAt` es única. Reenviar la
   misma lectura (por ejemplo, un reintento) **actualiza** esa posición en lugar de duplicarla. Es un
   upsert atómico de SQLite (`INSERT ... ON CONFLICT DO UPDATE`), seguro ante peticiones concurrentes.
-- **GET por ruta**: exige `userId` y `routeId` como parámetros de consulta y devuelve solo las
+- `GET /panel/coordinates` exige `userId` y `routeId` como parámetros de consulta y devuelve solo las
   posiciones de esa ruta, ordenadas por `createdAt` de la más antigua a la más reciente (las del mismo
   instante, por orden de llegada). `routeId` distingue mayúsculas y minúsculas e ignora los espacios
   alrededor. Si la ruta no tiene posiciones, devuelve `[]`.
-- **Estado de la ruta (`PUT /route`)**: hay una sola ruta por `userId` + `routeId`. Reenviarla
-  **actualiza** su estado (por ejemplo, de `Activo` a `Completado`) con el mismo upsert atómico.
-  `status` es obligatorio y solo admite `Activo` o `Completado`, como texto (sin distinguir
-  mayúsculas; no se aceptan números). Cualquier otro valor responde `400`. El `routeId` es el mismo
-  que se envía en las posiciones, pero la API no exige que la ruta exista antes de recibir posiciones.
 - **Coordenada**: formato `latitud,longitud` en grados decimales con punto como separador decimal
   (latitud entre -90 y 90, longitud entre -180 y 180). Se eliminan los espacios alrededor de cada valor.
 - **Fechas**: ISO 8601. Se guardan y se devuelven en UTC, por lo que `09:30:00-06:00` y
@@ -152,9 +167,9 @@ persistencia de `Application`. `Program.cs` compone las capas.
 |-----------|-------|
 | Guardar coordenada | `ICommandMediator` → `UpsertCoordinateCommandValidator` → `UpsertCoordinateCommandHandler` → `ICoordinateRepository` |
 | Actualizar estado de ruta | `ICommandMediator` → `UpsertRouteCommandValidator` → `UpsertRouteCommandHandler` → `IRouteRepository` |
-| Consultar coordenadas | `IQueryMediator` → `GetCoordinatesQueryValidator` → `GetCoordinatesQueryHandler` → `ICoordinateReadRepository` |
+| Consultar coordenadas | `GET /panel/coordinates` → `ICoordinateReadRepository` |
 
-`Application/DependencyInjection.cs` registra los módulos de comandos y consultas de LiteBus y
+`Application/DependencyInjection.cs` registra el módulo de comandos de LiteBus y
 descubre sus manejadores y validadores en el ensamblado de `WebApi`. LiteBus valida cada mensaje
 antes de ejecutar su manejador. La capa HTTP convierte los errores de validación en
 `400 Bad Request` con `ProblemDetails` y los errores agrupados por campo.
@@ -345,7 +360,7 @@ curl -X PUT http://127.0.0.1:5002/coordinate -H "ApiKey: <su-clave>" -H "Content
 ```
 
 ```bash
-curl "http://127.0.0.1:5002/coordinate?userId=583427b1-5c2a-4e96-a9e5-d7ad66bc12d5&routeId=ruta-001" -H "ApiKey: <su-clave>"
+curl "http://127.0.0.1:5002/panel/coordinates?userId=583427b1-5c2a-4e96-a9e5-d7ad66bc12d5&routeId=ruta-001" -H "Authorization: Bearer <su-token>"
 ```
 
 ```bash

@@ -1,9 +1,0 @@
-using LiteBus.Queries.Abstractions;
-
-namespace WebApi.Application.Coordinates.Queries.GetCoordinates;
-
-/// <summary>
-/// Obtiene las posiciones de una ruta de un chofer, de la más antigua a la más reciente
-/// según <c>CreatedAt</c>.
-/// </summary>
-public sealed record GetCoordinatesQuery(Guid UserId, string RouteId) : IQuery<IReadOnlyList<CoordinateDto>>;

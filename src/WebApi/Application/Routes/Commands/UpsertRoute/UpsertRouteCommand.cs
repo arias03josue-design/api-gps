@@ -7,4 +7,4 @@ namespace WebApi.Application.Routes.Commands.UpsertRoute;
 /// Registra el estado de la ruta de un chofer. Si ya existe una ruta con el mismo
 /// <see cref="UserId"/> y <see cref="RouteId"/>, se actualiza su estado (semántica idempotente de PUT).
 /// </summary>
-public sealed record UpsertRouteCommand(string RouteId, Guid UserId, RouteStatus Status) : ICommand;
+public sealed record UpsertRouteCommand(string RouteId, Guid UserId, RouteStatus Status, Guid? VehicleId) : ICommand;

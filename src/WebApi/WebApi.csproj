@@ -8,7 +8,6 @@
 
   <ItemGroup>
     <PackageReference Include="LiteBus.Commands.Extensions.Microsoft.DependencyInjection" />
-    <PackageReference Include="LiteBus.Queries.Extensions.Microsoft.DependencyInjection" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>

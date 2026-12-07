@@ -17,6 +17,7 @@ internal static class RouteEndpoints
         group.MapPut("/route", UpsertRouteAsync)
             .WithName("UpsertRoute")
             .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status409Conflict)
             .ProducesProblem(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status500InternalServerError);
 
@@ -25,8 +26,8 @@ internal static class RouteEndpoints
 
     /// <summary>Registra el estado de la ruta de un chofer.</summary>
     /// <remarks>
-    /// Si ya existe una ruta con el mismo userId y routeId, se actualiza su estado en lugar de duplicarse
-    /// (por ejemplo, para pasarla de Activo a Completado). Los estados posibles son Activo y Completado.
+    /// Para iniciar una ruta, envía Activo y el identificador de un vehículo disponible.
+    /// Para finalizarla, envía Completado con el mismo userId y routeId.
     /// </remarks>
     /// <response code="200">Estado de la ruta registrado.</response>
     /// <response code="400">La solicitud no es válida (ver el detalle de "errors").</response>

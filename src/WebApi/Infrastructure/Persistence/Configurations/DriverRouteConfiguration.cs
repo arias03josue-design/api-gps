@@ -1,5 +1,6 @@
 using WebApi.Domain.Routes;
 using WebApi.Domain.Users;
+using WebApi.Domain.Vehicles;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -23,6 +24,15 @@ internal sealed class DriverRouteConfiguration : IEntityTypeConfiguration<Driver
             .WithMany()
             .HasForeignKey(route => route.UserId)
             .OnDelete(DeleteBehavior.NoAction);
+
+        builder.HasOne<Vehicle>()
+            .WithMany()
+            .HasForeignKey(route => route.VehicleId)
+            .OnDelete(DeleteBehavior.NoAction);
+
+        builder.HasIndex(route => route.VehicleId)
+            .IsUnique()
+            .HasFilter($"\"VehicleId\" IS NOT NULL AND \"Status\" = '{nameof(RouteStatus.Activo)}'");
 
         builder.Property(route => route.RouteId)
             .HasMaxLength(DriverRoute.RouteIdMaxLength)
