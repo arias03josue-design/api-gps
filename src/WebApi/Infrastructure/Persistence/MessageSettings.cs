@@ -7,4 +7,5 @@ internal sealed class MessageSettings
 
     public int Id { get; init; } = SingletonId;
     public int Minutes { get; init; } = DefaultMinutes;
+    public string? PhoneNumber { get; init; }
 }

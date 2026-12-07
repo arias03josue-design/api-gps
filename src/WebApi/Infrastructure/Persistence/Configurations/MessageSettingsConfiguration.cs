@@ -14,5 +14,6 @@ internal sealed class MessageSettingsConfiguration : IEntityTypeConfiguration<Me
         });
         builder.HasKey(settings => settings.Id);
         builder.Property(settings => settings.Id).ValueGeneratedNever();
+        builder.Property(settings => settings.PhoneNumber).HasMaxLength(13);
     }
 }

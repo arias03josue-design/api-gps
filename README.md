@@ -28,6 +28,8 @@ almacenamiento persistente.
 | DELETE | `/panel/vehicles/{id}` | Bearer de administrador | Elimina un vehículo sin historial de rutas. |
 | GET    | `/settings/message-interval` | `ApiKey` o Bearer del panel | Devuelve el intervalo en minutos como número JSON. |
 | PUT    | `/settings/message-interval` | Bearer de administrador | Guarda el intervalo y responde `204 No Content`. |
+| GET    | `/settings/message-phone` | `ApiKey` o Bearer del panel | Devuelve el teléfono de destino como texto JSON. Si todavía no se configuró, responde `404`. |
+| PUT    | `/settings/message-phone` | Bearer de administrador | Guarda el teléfono de destino y responde `204 No Content`. |
 | GET    | `/health`      | —                | Estado de la API y de la base de datos.                              |
 | GET    | `/swagger`     | —                | Swagger UI generado con NSwag (`/swagger/v1/swagger.json`).          |
 
@@ -169,6 +171,19 @@ El endpoint de escritura recibe un entero positivo. SQLite conserva el valor ent
 ```
 
 Después de guardar ese ejemplo, `GET /settings/message-interval` devuelve `45`.
+
+### Teléfono de destino
+
+Para configurar el destino de los mensajes, enviá el teléfono a `PUT /settings/message-phone`.
+
+```json
+{
+  "phoneNumber": "0981 234 567"
+}
+```
+
+Se aceptan números locales con o sin el cero inicial y números con prefijo `+595`, `595` o `00595`.
+La API guarda y devuelve `"+595981234567"`. Un teléfono inválido devuelve `400`.
 
 ## Arquitectura
 
