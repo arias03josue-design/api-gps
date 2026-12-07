@@ -20,11 +20,16 @@ internal sealed class AuthenticationOperationProcessor : IOperationProcessor
         var authorization = metadata.OfType<IAuthorizeData>().ToArray();
         if (authorization.Length > 0)
         {
-            var scheme = authorization.Any(data => data.AuthenticationSchemes == AuthEndpoints.Scheme)
-                ? AuthEndpoints.Scheme
-                : ApiKeyAuthenticationDefaults.AuthenticationScheme;
+            var schemes = authorization
+                .SelectMany(data => (data.AuthenticationSchemes ?? string.Empty)
+                    .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+                .Distinct()
+                .DefaultIfEmpty(ApiKeyAuthenticationDefaults.AuthenticationScheme);
             context.OperationDescription.Operation.Security ??= [];
-            context.OperationDescription.Operation.Security.Add(new OpenApiSecurityRequirement { [scheme] = [] });
+            foreach (var scheme in schemes)
+            {
+                context.OperationDescription.Operation.Security.Add(new OpenApiSecurityRequirement { [scheme] = [] });
+            }
         }
 
         return true;

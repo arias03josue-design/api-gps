@@ -14,6 +14,7 @@ public sealed class GpsDbContext(DbContextOptions<GpsDbContext> options) : DbCon
     public DbSet<DriverRoute> Routes => Set<DriverRoute>();
     internal DbSet<UserAccount> Users => Set<UserAccount>();
     internal DbSet<Vehicle> Vehicles => Set<Vehicle>();
+    internal DbSet<MessageSettings> MessageSettings => Set<MessageSettings>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(GpsDbContext).Assembly);

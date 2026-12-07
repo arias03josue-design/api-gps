@@ -26,6 +26,8 @@ almacenamiento persistente.
 | POST   | `/panel/vehicles` | Bearer de administrador | Registra un vehículo y devuelve su perfil con `201 Created`. |
 | PUT    | `/panel/vehicles/{id}` | Bearer de administrador | Actualiza los datos de un vehículo. |
 | DELETE | `/panel/vehicles/{id}` | Bearer de administrador | Elimina un vehículo sin historial de rutas. |
+| GET    | `/settings/message-interval` | `ApiKey` o Bearer del panel | Devuelve el intervalo en minutos como número JSON. |
+| PUT    | `/settings/message-interval` | Bearer de administrador | Guarda el intervalo y responde `204 No Content`. |
 | GET    | `/health`      | —                | Estado de la API y de la base de datos.                              |
 | GET    | `/swagger`     | —                | Swagger UI generado con NSwag (`/swagger/v1/swagger.json`).          |
 
@@ -154,6 +156,19 @@ Eliminar un vehículo con rutas registradas devuelve `409` para preservar su his
   - `400`: validación, con el detalle por campo en `errors`, o un JSON mal formado.
   - `401`: falta el header `ApiKey` o su valor no es válido.
   - `500`: error inesperado del servidor.
+
+### Intervalo de mensajes
+
+El valor inicial es **30 minutos**. Para cambiarlo desde el visor, entrá a **Configuración** con una cuenta administradora.
+El endpoint de escritura recibe un entero positivo. SQLite conserva el valor entre reinicios.
+
+```json
+{
+  "minutes": 45
+}
+```
+
+Después de guardar ese ejemplo, `GET /settings/message-interval` devuelve `45`.
 
 ## Arquitectura
 

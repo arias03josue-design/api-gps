@@ -177,6 +177,24 @@ namespace WebApi.Infrastructure.Persistence.Migrations
                     b.ToTable("Vehicles", (string)null);
                 });
 
+            modelBuilder.Entity("WebApi.Infrastructure.Persistence.MessageSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Minutes")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("MessageSettings", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_MessageSettings_Minutes", "\"Minutes\" > 0");
+
+                            t.HasCheckConstraint("CK_MessageSettings_Singleton", "\"Id\" = 1");
+                        });
+                });
+
             modelBuilder.Entity("WebApi.Domain.Coordinates.DriverCoordinate", b =>
                 {
                     b.HasOne("WebApi.Domain.Users.UserAccount", null)

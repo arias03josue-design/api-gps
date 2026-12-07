@@ -44,7 +44,7 @@ internal sealed class ApiKeyAuthenticationHandler(
         var authenticateResult = await HandleAuthenticateOnceSafeAsync();
 
         Response.StatusCode = StatusCodes.Status401Unauthorized;
-        Response.Headers.WWWAuthenticate = $"{Scheme.Name} header=\"{Options.HeaderName}\"";
+        Response.Headers.Append("WWW-Authenticate", $"{Scheme.Name} header=\"{Options.HeaderName}\"");
 
         await problemDetailsService.TryWriteAsync(new ProblemDetailsContext
         {
