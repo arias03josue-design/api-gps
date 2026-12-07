@@ -174,6 +174,8 @@ Después de guardar ese ejemplo, `GET /settings/message-interval` devuelve `45`.
 
 ### Teléfono de destino
 
+En el visor, abrí **Configuración → Envío de mensajes**. Administración puede guardar o cambiar el teléfono y Oficina puede consultarlo.
+
 Para configurar el destino de los mensajes, enviá el teléfono a `PUT /settings/message-phone`.
 
 ```json

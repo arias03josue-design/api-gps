@@ -72,7 +72,7 @@ internal static class MessageSettingsEndpoints
     }
 
     /// <summary>Devuelve el intervalo de envío de mensajes en minutos.</summary>
-    private static async Task<IResult> GetIntervalAsync(GpsDbContext db, CancellationToken cancellationToken)
+    internal static async Task<IResult> GetIntervalAsync(GpsDbContext db, CancellationToken cancellationToken)
     {
         var minutes = await db.MessageSettings
             .Where(settings => settings.Id == MessageSettings.SingletonId)
@@ -103,14 +103,17 @@ internal static class MessageSettingsEndpoints
     }
 
     /// <summary>Devuelve el teléfono de destino de los mensajes.</summary>
-    private static async Task<IResult> GetPhoneAsync(GpsDbContext db, CancellationToken cancellationToken)
+    internal static async Task<IResult> GetPhoneAsync(GpsDbContext db, CancellationToken cancellationToken)
     {
         var phone = await db.MessageSettings
             .Where(settings => settings.Id == MessageSettings.SingletonId)
             .Select(settings => settings.PhoneNumber)
             .SingleOrDefaultAsync(cancellationToken);
         return phone is null
-            ? Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Todavía no hay un teléfono de destino configurado.")
+            ? Results.Problem(
+                statusCode: StatusCodes.Status404NotFound,
+                type: "urn:smslook:message-phone-not-configured",
+                title: "Todavía no hay un teléfono de destino configurado.")
             : Results.Ok(phone);
     }
 

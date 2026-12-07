@@ -47,5 +47,6 @@ app.MapUserEndpoints();
 app.MapAuthEndpoints();
 app.MapMessageSettingsEndpoints();
 app.MapPanelEndpoints();
+app.MapDriverEndpoints();
 
 await app.RunAsync();
