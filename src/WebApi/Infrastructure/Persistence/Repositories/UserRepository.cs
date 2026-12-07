@@ -10,7 +10,7 @@ namespace WebApi.Infrastructure.Persistence.Repositories;
 internal sealed class UserRepository(GpsDbContext dbContext) : IUserRepository
 {
     private static readonly Expression<Func<UserAccount, UserProfile>> ProfileProjection = user =>
-        new UserProfile(user.Id, user.Username,
+        new UserProfile(user.Id, user.Username, user.Nombre,
             user.RoleAssignments.OrderBy(assignment => assignment.Role).Select(assignment => assignment.Role).ToArray());
 
     public Task<UserProfile[]> ListAsync(CancellationToken cancellationToken) =>

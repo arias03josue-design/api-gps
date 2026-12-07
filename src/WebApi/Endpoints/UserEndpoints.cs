@@ -24,14 +24,16 @@ internal static class UserEndpoints
         CreateUserRequest request, UserService users, CancellationToken cancellationToken)
     {
         var username = request.Username?.Trim() ?? string.Empty;
+        var nombre = request.Nombre?.Trim() ?? username;
         var errors = UserInputValidation.Validate(username, request.Password, passwordRequired: true);
+        UserInputValidation.ValidateNombre(errors, nombre);
         if (request.Role is not { } role || !Enum.IsDefined(role)) errors["role"] = ["Elegí un rol válido."];
         if (errors.Count != 0)
         {
             return TypedResults.ValidationProblem(errors);
         }
 
-        var (result, user) = await users.CreateAsync(username, request.Password, request.Role!.Value, cancellationToken);
+        var (result, user) = await users.CreateAsync(username, nombre, request.Password, request.Role!.Value, cancellationToken);
         return result == UserWriteResult.Saved
             ? TypedResults.Created((string?)null, user)
             : WriteProblem(result);

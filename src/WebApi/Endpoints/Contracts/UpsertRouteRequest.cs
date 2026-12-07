@@ -9,4 +9,5 @@ namespace WebApi.Endpoints.Contracts;
 /// <param name="UserId">UUID del usuario con el rol CHOFER que realiza la ruta.</param>
 /// <param name="Status">Estado de la ruta: "Activo" o "Completado".</param>
 /// <param name="VehicleId">UUID del vehículo. Es obligatorio al iniciar la ruta.</param>
-public sealed record UpsertRouteRequest(string RouteId, Guid UserId, RouteStatus Status, Guid? VehicleId = null);
+/// <param name="RouteName">Nombre visible de la ruta. Es independiente del identificador GPS.</param>
+public sealed record UpsertRouteRequest(string RouteId, Guid UserId, RouteStatus Status, Guid? VehicleId = null, string? RouteName = null);

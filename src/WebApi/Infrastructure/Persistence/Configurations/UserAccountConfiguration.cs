@@ -12,6 +12,7 @@ internal sealed class UserAccountConfiguration : IEntityTypeConfiguration<UserAc
         builder.HasKey(user => user.Id);
         builder.Property(user => user.Id).ValueGeneratedNever();
         builder.Property(user => user.Username).HasMaxLength(UserAccount.UsernameMaxLength);
+        builder.Property(user => user.Nombre).HasMaxLength(UserAccount.NombreMaxLength);
         builder.Property(user => user.NormalizedUsername).HasMaxLength(UserAccount.UsernameMaxLength);
         builder.HasIndex(user => user.NormalizedUsername).IsUnique();
         builder.Property(user => user.Version).IsConcurrencyToken();

@@ -71,7 +71,7 @@ internal sealed class RouteRepository(GpsDbContext dbContext) : IRouteRepository
         }
         else
         {
-            existing.AssignVehicle(vehicleId, route.UpdatedAt);
+            existing.AssignVehicle(vehicleId, route.UpdatedAt, route.RouteName);
         }
     }
 

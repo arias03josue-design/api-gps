@@ -38,6 +38,8 @@ internal sealed class DriverRouteConfiguration : IEntityTypeConfiguration<Driver
             .HasMaxLength(DriverRoute.RouteIdMaxLength)
             .IsRequired();
 
+        builder.Property(route => route.RouteName).HasMaxLength(DriverRoute.RouteNameMaxLength);
+
         // Se guarda el nombre del estado ("Activo", "Completado") para que la base sea legible
         // y no dependa del valor numérico del enum.
         builder.Property(route => route.Status)

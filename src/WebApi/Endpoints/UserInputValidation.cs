@@ -4,6 +4,14 @@ namespace WebApi.Endpoints;
 
 internal static class UserInputValidation
 {
+    public static void ValidateNombre(Dictionary<string, string[]> errors, string nombre)
+    {
+        if (nombre.Length is 0 or > UserAccount.NombreMaxLength || nombre.Any(char.IsControl))
+        {
+            errors["nombre"] = [$"Ingresá un nombre de una sola línea y de hasta {UserAccount.NombreMaxLength} caracteres."];
+        }
+    }
+
     public static Dictionary<string, string[]> Validate(string username, string? password, bool passwordRequired)
     {
         var errors = new Dictionary<string, string[]>();

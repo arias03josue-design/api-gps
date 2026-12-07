@@ -9,7 +9,7 @@ internal sealed class RouteService(IRouteRepository repository, TimeProvider tim
     public Task UpsertAsync(UpsertRouteCommand command, CancellationToken cancellationToken)
     {
         var route = DriverRoute.Create(command.UserId, command.RouteId, command.Status, command.VehicleId,
-            updatedAt: timeProvider.GetUtcNow());
+            updatedAt: timeProvider.GetUtcNow(), routeName: command.RouteName);
         return repository.UpsertAsync(route, cancellationToken);
     }
 }

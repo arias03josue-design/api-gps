@@ -1,6 +1,8 @@
+using LiteBus.Messaging.Abstractions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using WebApi.Application.Abstractions.Persistence;
+using WebApi.Application.Abstractions.Validation;
 using WebApi.Application.Routes;
 using WebApi.Application.Routes.Commands.UpsertRoute;
 using WebApi.Application.Users;
@@ -52,6 +54,11 @@ internal static class PanelEndpoints
 
         panel.MapGet("/users", ListUsersAsync);
         panel.MapPost("/users", CreateUserAsync);
+        panel.MapPut("/users/{id:guid}/nombre", ChangeNombreAsync)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status403Forbidden)
+            .ProducesProblem(StatusCodes.Status404NotFound);
         panel.MapPut("/users/{id:guid}/password", ChangePasswordAsync);
         panel.MapPut("/users/{id:guid}/role", SetRoleAsync);
         panel.MapGet("/routes", ListRoutesAsync);
@@ -59,6 +66,10 @@ internal static class PanelEndpoints
             .Produces(StatusCodes.Status204NoContent)
             .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status409Conflict);
+        panel.MapPut("/routes/name", RenameRouteAsync)
+            .Produces(StatusCodes.Status204NoContent)
+            .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound);
         panel.MapGet("/coordinates", ListCoordinatesAsync);
         panel.MapVehicleEndpoints();
         return app;
@@ -79,12 +90,27 @@ internal static class PanelEndpoints
     {
         if (!IsAdmin(http)) return Forbidden();
         var username = input.Username?.Trim() ?? string.Empty;
+        var nombre = input.Nombre?.Trim() ?? username;
         var errors = UserInputValidation.Validate(username, input.Password, passwordRequired: true);
+        UserInputValidation.ValidateNombre(errors, nombre);
         if (input.Role is not { } role || !Enum.IsDefined(role)) errors["role"] = ["Elegí un rol válido."];
         if (errors.Count > 0) return Results.ValidationProblem(errors);
 
-        var (result, profile) = await users.CreateAsync(username, input.Password, input.Role!.Value, cancellationToken);
+        var (result, profile) = await users.CreateAsync(username, nombre, input.Password, input.Role!.Value, cancellationToken);
         return result == UserWriteResult.Saved ? Results.Json(profile, statusCode: 201) : UserEndpoints.WriteProblem(result);
+    }
+
+    private static async Task<IResult> ChangeNombreAsync(
+        Guid id, HttpContext http, PanelNombre input, UserService users, CancellationToken cancellationToken)
+    {
+        if (!IsAdmin(http)) return Forbidden();
+        var nombre = input.Nombre?.Trim() ?? string.Empty;
+        var errors = new Dictionary<string, string[]>();
+        UserInputValidation.ValidateNombre(errors, nombre);
+        if (errors.Count > 0) return Results.ValidationProblem(errors);
+
+        var result = await users.ChangeNombreAsync(id, nombre, cancellationToken);
+        return result == UserWriteResult.Saved ? Results.NoContent() : UserEndpoints.WriteProblem(result);
     }
 
     private static async Task<IResult> ChangePasswordAsync(
@@ -132,6 +158,25 @@ internal static class PanelEndpoints
         return Results.NoContent();
     }
 
+    private static async Task<IResult> RenameRouteAsync(
+        RenameRouteRequest input, GpsDbContext db, CancellationToken cancellationToken)
+    {
+        var errors = new List<ValidationFailure>();
+        CommonValidationRules.ValidateUserId(errors, input.UserId);
+        CommonValidationRules.ValidateRouteId(errors, input.RouteId);
+        CommonValidationRules.ValidateRouteName(errors, input.RouteName);
+        if (errors.Count > 0)
+        {
+            return Results.ValidationProblem(GlobalExceptionHandler.ToErrorDictionary(errors));
+        }
+
+        var routeId = input.RouteId!.Trim();
+        var routeName = input.RouteName!.Trim();
+        var changed = await db.Routes.Where(route => route.UserId == input.UserId && route.RouteId == routeId)
+            .ExecuteUpdateAsync(update => update.SetProperty(route => route.RouteName, routeName), cancellationToken);
+        return changed > 0 ? Results.NoContent() : Results.NotFound();
+    }
+
     private static async Task<IResult> ListRoutesAsync(
         GpsDbContext db, CancellationToken cancellationToken, Guid? userId = null, string? routeId = null)
     {
@@ -145,15 +190,17 @@ internal static class PanelEndpoints
                  FROM "Coordinates" WHERE {userId} IS NULL OR "UserId" = {userId}
                  GROUP BY "UserId", "RouteId"
              )
-             SELECT activity."UserId", users."Username", activity."RouteId", routes."VehicleId", vehicles."Chapa",
+             SELECT activity."UserId", users."Username", users."Nombre", activity."RouteId", routes."VehicleId", vehicles."Chapa",
+                    COALESCE(routes."RouteName", activity."RouteId") AS "RouteName", routes."Id" IS NOT NULL AS "IsRegistered",
                     CASE WHEN routes."Status" = 'Completado' THEN 'Finalizada' ELSE 'En progreso' END AS "Status",
                     MAX(activity."ActivityAt") AS "UpdatedAt", SUM(activity."Points") AS "PointCount"
              FROM activity JOIN "Users" AS users ON users."Id" = activity."UserId"
              LEFT JOIN "Routes" AS routes ON routes."UserId" = activity."UserId" AND routes."RouteId" = activity."RouteId"
              LEFT JOIN "Vehicles" AS vehicles ON vehicles."Id" = routes."VehicleId"
              WHERE {routeId} IS NULL OR activity."RouteId" = {routeId}
-             GROUP BY activity."UserId", users."Username", activity."RouteId", routes."VehicleId", routes."Status", vehicles."Chapa"
-             ORDER BY "UpdatedAt" DESC, users."Username", activity."RouteId"
+             GROUP BY activity."UserId", users."Username", users."Nombre", activity."RouteId", routes."Id", routes."RouteName",
+                      routes."VehicleId", routes."Status", vehicles."Chapa"
+             ORDER BY "UpdatedAt" DESC, users."Nombre", users."Username", activity."RouteId"
              """).ToListAsync(cancellationToken);
         return Results.Ok(routes);
     }
@@ -170,7 +217,10 @@ internal static class PanelEndpoints
     }
 
     private sealed record PanelPassword(string? Password);
+    private sealed record PanelNombre(string? Nombre);
     private sealed record PanelRole(UserRole? Role);
-    private sealed record PanelRoute(Guid UserId, string Username, string RouteId, Guid? VehicleId, string? Chapa,
+    private sealed record RenameRouteRequest(Guid UserId, string? RouteId, string? RouteName);
+    private sealed record PanelRoute(Guid UserId, string Username, string Nombre, string RouteId, string RouteName, bool IsRegistered,
+        Guid? VehicleId, string? Chapa,
         string Status, DateTimeOffset UpdatedAt, long PointCount);
 }

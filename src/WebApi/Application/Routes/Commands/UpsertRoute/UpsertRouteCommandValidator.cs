@@ -19,6 +19,10 @@ internal sealed class UpsertRouteCommandValidator : ICommandValidator<UpsertRout
 
         CommonValidationRules.ValidateRouteId(errors, command.RouteId);
         CommonValidationRules.ValidateUserId(errors, command.UserId);
+        if (command.RouteName is not null)
+        {
+            CommonValidationRules.ValidateRouteName(errors, command.RouteName);
+        }
 
         if (command.VehicleId == Guid.Empty || (command.Status == RouteStatus.Activo && command.VehicleId is null))
         {

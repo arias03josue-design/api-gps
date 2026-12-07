@@ -15,10 +15,12 @@ almacenamiento persistente.
 | GET    | `/auth/me`     | Header `Authorization: Bearer <token>` | Devuelve el perfil del usuario autenticado. |
 | GET    | `/panel/users` | Bearer | El administrador ve todas las cuentas. Oficina ve las cuentas de choferes. |
 | POST   | `/panel/users` | Bearer de administrador | Crea una cuenta con un rol. |
+| PUT    | `/panel/users/{id}/nombre` | Bearer de administrador | Cambia el nombre que muestra el visor. Responde `204 No Content`. |
 | PUT    | `/panel/users/{id}/password` | Bearer | Cambia la contraseña. Oficina solo puede cambiar la de un chofer. |
 | PUT    | `/panel/users/{id}/role` | Bearer de administrador | Asigna o reemplaza el rol de una cuenta. |
 | GET    | `/panel/routes` | Bearer | Lista rutas con chofer, vehículo, estado y cantidad de puntos. Los filtros `userId` y `routeId` son opcionales. |
 | PUT    | `/panel/routes` | Bearer | Inicia o finaliza una ruta desde el visor. Responde `204 No Content`. |
+| PUT    | `/panel/routes/name` | Bearer | Cambia el nombre visible de una ruta registrada. Responde `204 No Content`. |
 | GET    | `/panel/coordinates?userId={userId}&routeId={routeId}` | Bearer | Lista los puntos de un recorrido registrado. |
 | GET    | `/panel/vehicles`, `/panel/vehicles/{id}` | Bearer | Lista vehículos o consulta uno por UUID. |
 | POST   | `/panel/vehicles` | Bearer de administrador | Registra un vehículo y devuelve su perfil con `201 Created`. |
@@ -52,6 +54,7 @@ almacenamiento persistente.
 ```json
 {
   "routeId": "ruta-001",
+  "routeName": "Entregas zona norte",
   "userId": "583427b1-5c2a-4e96-a9e5-d7ad66bc12d5",
   "vehicleId": "99472b34-185c-410a-9e63-8618512212a1",
   "status": "Activo"
@@ -72,7 +75,10 @@ almacenamiento persistente.
 `POST /users` y `POST /panel/users` requieren además el campo `role`. Usá `POST /users` con
 `role: "ADMINISTRADOR"` y la clave de servicio para inicializar el primer administrador del visor.
 
-- El perfil contiene `id` (UUID), `username` y `roles`. La contraseña se almacena como hash mediante ASP.NET Core Identity.
+- El perfil contiene `id` (UUID), `username`, `nombre` y `roles`. La contraseña se almacena como hash mediante ASP.NET Core Identity.
+- El visor pide `nombre` al crear una cuenta. Si una integración lo omite, la API usa `username` como nombre inicial.
+  La migración aplica ese mismo valor a las cuentas existentes. Administración puede actualizarlo enviando
+  `{"nombre":"María Pérez"}` a `PUT /panel/users/{id}/nombre`. El inicio de sesión sigue usando `username`.
 - El nombre de usuario admite de 3 a 64 caracteres entre letras de la A a la Z, números, puntos, guiones y guiones bajos.
   La búsqueda y la unicidad ignoran las mayúsculas. Si el nombre está ocupado, el CRUD devuelve `409 Conflict`.
 - La contraseña admite de 12 a 128 caracteres y conserva los espacios. Para cambiarla, enviá `password`
@@ -121,6 +127,10 @@ Eliminar un vehículo con rutas registradas devuelve `409` para preservar su his
 - Para iniciar una ruta, enviá `status: "Activo"`, `routeId`, el `userId` de un usuario con rol
   `CHOFER` y el `vehicleId` de un vehículo registrado. Si el vehículo tiene otra ruta en progreso,
   la API devuelve `409`. El visor permite seleccionar ambos al iniciar la ruta.
+- El visor pide un nombre al iniciar y permite cambiarlo en cualquier ruta registrada. La API admite
+  `routeName` de hasta 120 caracteres al iniciar. Si se omite, el visor muestra `routeId`.
+  Para renombrar, enviá `userId`, `routeId` y `routeName` a `PUT /panel/routes/name`.
+  Las posiciones GPS siguen asociadas por `userId` y `routeId`.
 - Para finalizarla, enviá `status: "Completado"` con los mismos `userId` y `routeId`. El vehículo queda
   disponible. Repetir la misma operación devuelve el mismo código de éxito.
 - El panel muestra **En progreso** para los recorridos abiertos y **Finalizada** para los cerrados.

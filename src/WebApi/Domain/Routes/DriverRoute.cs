@@ -10,16 +10,18 @@ namespace WebApi.Domain.Routes;
 public sealed class DriverRoute
 {
     public const int RouteIdMaxLength = DriverCoordinate.RouteIdMaxLength;
+    public const int RouteNameMaxLength = 120;
 
     // Constructor requerido por EF Core para materializar la entidad.
     private DriverRoute()
     {
     }
 
-    private DriverRoute(Guid userId, string routeId, RouteStatus status, Guid? vehicleId, DateTimeOffset updatedAt)
+    private DriverRoute(Guid userId, string routeId, string? routeName, RouteStatus status, Guid? vehicleId, DateTimeOffset updatedAt)
     {
         UserId = userId;
         RouteId = routeId;
+        RouteName = routeName;
         Status = status;
         VehicleId = vehicleId;
         UpdatedAt = updatedAt;
@@ -32,6 +34,7 @@ public sealed class DriverRoute
 
     /// <summary>Identificador de la ruta (el mismo que usan sus posiciones).</summary>
     public string RouteId { get; private set; } = string.Empty;
+    public string? RouteName { get; private set; }
 
     public RouteStatus Status { get; private set; }
     public Guid? VehicleId { get; private set; }
@@ -43,7 +46,8 @@ public sealed class DriverRoute
     /// Crea una ruta válida. Los textos se recortan y la fecha se normaliza a UTC.
     /// </summary>
     /// <exception cref="DomainException">Si algún dato viola las reglas del dominio.</exception>
-    public static DriverRoute Create(Guid userId, string routeId, RouteStatus status, Guid? vehicleId, DateTimeOffset updatedAt)
+    public static DriverRoute Create(Guid userId, string routeId, RouteStatus status, Guid? vehicleId,
+        DateTimeOffset updatedAt, string? routeName = null)
     {
         if (userId == Guid.Empty)
         {
@@ -62,12 +66,22 @@ public sealed class DriverRoute
             throw new DomainException("El identificador del vehículo (vehicleId) es obligatorio para iniciar una ruta.");
         }
 
-        return new DriverRoute(userId, normalizedRouteId, status, vehicleId, updatedAt.ToUniversalTime());
+        routeName = routeName?.Trim();
+        if (routeName is not null && !IsValidRouteName(routeName))
+        {
+            throw new DomainException($"El nombre de la ruta debe tener entre 1 y {RouteNameMaxLength} caracteres y estar en una sola línea.");
+        }
+
+        return new DriverRoute(userId, normalizedRouteId, routeName, status, vehicleId, updatedAt.ToUniversalTime());
     }
 
-    internal void AssignVehicle(Guid vehicleId, DateTimeOffset updatedAt)
+    internal static bool IsValidRouteName(string routeName) =>
+        routeName.Length is > 0 and <= RouteNameMaxLength && !routeName.Any(char.IsControl);
+
+    internal void AssignVehicle(Guid vehicleId, DateTimeOffset updatedAt, string? routeName)
     {
         VehicleId = vehicleId;
+        RouteName = routeName ?? RouteName;
         UpdatedAt = updatedAt;
     }
 
